@@ -30,8 +30,8 @@ export interface Catalogo {
   extensiones: string[]
   visita: { id: string; titulo: string; campos: string[] }[]
   capitulos: string[]
-  /** La lectura de planos con IA tiene clave y se puede usar. */
-  lectura_ia: boolean
+  /** Hay clave de la API de Claude: se pueden leer planos y revisar la memoria con IA. */
+  ia: boolean
 }
 
 export interface Proyecto {
@@ -151,7 +151,18 @@ export interface Documento {
   visible: boolean
 }
 
-export interface TextosMemoria { textos: Record<string, string>; avisos: string[] }
+export interface Hallazgo {
+  id: number
+  apartado: string
+  tipo: string
+  frase: string
+  problema: string
+  /** Nulo: hay que corregirlo a mano. */
+  propuesta: string | null
+  estado: 'pendiente' | 'aceptado' | 'descartado' | 'cambiado'
+}
+export interface RevisionMemoria { creada: string; al_dia: boolean; hallazgos: Hallazgo[] }
+export interface TextosMemoria { textos: Record<string, string>; avisos: string[]; revision: RevisionMemoria | null }
 
 export interface Auditoria {
   id: string

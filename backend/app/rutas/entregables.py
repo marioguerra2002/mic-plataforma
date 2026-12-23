@@ -2,10 +2,10 @@ import shutil
 
 from fastapi import APIRouter, HTTPException
 
-from ..esquemas import PeticionAuditoria, PeticionModelo, PeticionPlano, PlanoBaseAjuste, PlanoBaseE, RedE, Textos
+from ..esquemas import Decision, PeticionAuditoria, PeticionModelo, PeticionPlano, PlanoBaseAjuste, PlanoBaseE, RedE, Textos
 from ..modelos import PlanoBase
 from ..motor import mic_core as m
-from ..servicios import archivos, entregables, fichas, planobase, red
+from ..servicios import archivos, entregables, fichas, planobase, red, revision
 from .comun import BD, Escritura, Lectura, documento
 from .documentos import vista
 
@@ -14,9 +14,13 @@ r = APIRouter(prefix="/proyectos/{proyecto_id}")
 
 # ---------- memoria ----------
 
+def _memoria(p):
+    return {"textos": p.textos, "avisos": entregables.avisos_textos(p, p.textos), "revision": revision.ver(p)}
+
+
 @r.get("/memoria", tags=["Memoria"])
 def ver_textos(p: Lectura):
-    return {"textos": p.textos, "avisos": entregables.avisos_textos(p, p.textos)}
+    return _memoria(p)
 
 
 @r.put("/memoria", tags=["Memoria"])
@@ -24,7 +28,20 @@ def guardar_textos(e: Textos, p: Escritura):
     if set(e.textos) - set(entregables.SECCIONES):
         raise m.ErrorMIC("Hay apartados que no existen en la plantilla.")
     p.textos = e.textos
-    return {"textos": p.textos, "avisos": entregables.avisos_textos(p, p.textos)}
+    return _memoria(p)
+
+
+@r.post("/memoria/revision", tags=["Memoria"])
+def revisar_con_ia(p: Lectura, s: BD):
+    """Envía los textos y los datos de la ficha a la API de Claude y guarda lo que señala. No cambia los textos."""
+    revision.revisar(s, p)
+    return _memoria(p)
+
+
+@r.post("/memoria/revision/{n}", tags=["Memoria"])
+def decidir_hallazgo(n: int, e: Decision, p: Escritura, s: BD):
+    revision.decidir(s, p, n, e.decision)
+    return _memoria(p)
 
 
 @r.post("/memoria/generar", status_code=201, tags=["Memoria"])

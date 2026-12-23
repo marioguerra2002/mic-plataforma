@@ -61,6 +61,7 @@ def desactualizado(p: Proyecto, f: dict, d: Documento, h_mediciones=None) -> boo
 
 
 def auditar(s: Session, p: Proyecto, memoria: Documento | None, otros: list[Documento]) -> Auditoria:
+    from . import revision  # usa a su vez los avisos de este módulo
     f = fichas.leer(p)
     a, tipos = motor_auditoria.Auditoria(f, REGLAS), set()
     if memoria is not None and not memoria.nombre.lower().endswith(".docx"):
@@ -76,6 +77,8 @@ def auditar(s: Session, p: Proyecto, memoria: Documento | None, otros: list[Docu
         if tipo != "Memoria" and desactualizado(p, f, d):  # la memoria lo comprueba el motor
             a.add("documento_desactualizado", "G4", d.nombre, "Los datos, el trazado o los precios han cambiado desde que se generó.",
                   "Las cantidades pueden no coincidir con el resto del expediente.", f"Volver a generar {tipo.lower()}.")
+    if memoria:
+        revision.a_auditoria(p, a)
     a.cerrar(tipos, False)
     n = archivos.siguiente_revision(s, p, "Auditoria")
     tmp = archivos.carpeta_temporal(p)

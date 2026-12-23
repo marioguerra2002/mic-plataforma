@@ -48,6 +48,7 @@ class Proyecto(Base):
     tramos: Mapped[list["Tramo"]] = _hijos("Tramo", "Tramo.etiqueta")
     equipos: Mapped[list["Equipo"]] = _hijos("Equipo", "Equipo.etiqueta")
     partidas: Mapped[list["Partida"]] = _hijos("Partida", "Partida.id")
+    revision_memoria: Mapped["RevisionMemoria | None"] = relationship(cascade="all, delete-orphan", passive_deletes=True)
     plano_base: Mapped["PlanoBase | None"] = relationship(cascade="all, delete-orphan", passive_deletes=True)
 
 
@@ -291,6 +292,17 @@ class Partida(DeProyecto, Base):
     origen_precio: Mapped[str | None]
     observaciones: Mapped[str | None]
     excluida: Mapped[bool] = mapped_column(default=False)
+
+
+class RevisionMemoria(Base):
+    """Última revisión con IA de los textos de la memoria, con lo que se ha decidido sobre cada hallazgo."""
+
+    __tablename__ = "revision_memoria"
+
+    proyecto_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("proyecto.id", ondelete="CASCADE"), primary_key=True)
+    creada: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    textos: Mapped[dict] = mapped_column(JSONB)  # los que se revisaron, con las correcciones aceptadas
+    hallazgos: Mapped[list] = mapped_column(JSONB)
 
 
 class PlanoBase(Base):

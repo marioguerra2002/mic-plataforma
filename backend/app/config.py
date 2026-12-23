@@ -13,7 +13,7 @@ class Ajustes(BaseSettings):
     carpeta_archivos: Path = Path("/datos/archivos")
     conversor_url: str = "http://conversor:8080"
     tamano_maximo_mb: int = 100
-    # Lectura de planos con IA. Sin clave, está desactivada y no se envía nada fuera.
+    # Lectura de planos y revisión de la memoria con IA. Sin clave, está desactivada y no se envía nada fuera.
     clave_ia: SecretStr = SecretStr("")
     # Cada cuántos días se consulta en el BOE la normativa vigilada. Con 0 solo se consulta a mano.
     normativa_dias: int = Field(7, ge=0, le=365)

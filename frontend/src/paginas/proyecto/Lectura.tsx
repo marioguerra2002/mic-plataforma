@@ -28,7 +28,7 @@ function useLeida(id: string) {
 
 export function Component() {
   const id = useParams().id!
-  const activa = useCatalogo().data!.lectura_ia
+  const activa = useCatalogo().data!.ia
   const [leida, setLeida] = useLeida(id)
   return (
     <main className="pagina">

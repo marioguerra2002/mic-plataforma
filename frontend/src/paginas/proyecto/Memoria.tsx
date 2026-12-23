@@ -1,4 +1,4 @@
-import { FilePlus2, Save, Tag } from 'lucide-react'
+import { FilePlus2, Save, SpellCheck, Tag } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useBlocker, useParams } from 'react-router'
 import { pedir, urlDocumento } from '../../api/cliente'
@@ -6,6 +6,7 @@ import { useAccion, useCatalogo, useDocumentos, useFicha, useMemoria } from '../
 import type { Documento, Ficha, TextosMemoria } from '../../api/tipos'
 import { conUnidad, fechaHora } from '../../componentes/formato'
 import { Boton, Cargando, Estado, MensajeError, Modal } from '../../componentes/ui'
+import { ModalRevisar, PanelRevision } from './RevisionIA'
 
 export function Component() {
   const id = useParams().id!
@@ -23,6 +24,7 @@ function Editor({ id, guardados, ficha }: { id: string; guardados: TextosMemoria
   const [textos, setTextos] = useState(guardados.textos)
   const [activa, setActiva] = useState(claves[0])
   const [insertar, setInsertar] = useState(false)
+  const [revisar, setRevisar] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
   const documentos = useDocumentos(id).data?.filter((d) => d.tipo === 'Memoria') ?? []
   const guardar = useAccion(() => pedir<TextosMemoria>(`/proyectos/${id}/memoria`, { metodo: 'PUT', cuerpo: { textos } }), { proyecto: id, fallo: 'aviso' })
@@ -48,6 +50,18 @@ function Editor({ id, guardados, ficha }: { id: string; guardados: TextosMemoria
     setInsertar(false)
   }
 
+  const irA = (apartado: string, frase: string) => {
+    setActiva(apartado)
+    requestAnimationFrame(() => {
+      const a = area.current
+      const i = (textos[apartado] ?? '').indexOf(frase)
+      if (!a) return
+      a.focus()
+      if (i >= 0) a.setSelectionRange(i, i + frase.length)
+      a.scrollIntoView({ block: 'center' })
+    })
+  }
+
   return (
     <main className="pagina">
       <div className="titular">
@@ -57,6 +71,7 @@ function Editor({ id, guardados, ficha }: { id: string; guardados: TextosMemoria
         </div>
         <div className="acciones">
           <Boton icono={<Save size={16} />} disabled={!sucio} ocupado={guardar.isPending} onClick={() => guardar.mutate(undefined)}>{sucio ? 'Guardar' : 'Guardado'}</Boton>
+          <Boton icono={<SpellCheck size={16} />} onClick={() => setRevisar(true)}>Revisar con IA</Boton>
           <Boton tono="principal" icono={<FilePlus2 size={16} />} ocupado={generar.isPending} onClick={() => generar.mutate(undefined)}>Generar Word</Boton>
         </div>
       </div>
@@ -91,6 +106,7 @@ function Editor({ id, guardados, ficha }: { id: string; guardados: TextosMemoria
               <div className="hoja"><Vista texto={texto} ficha={ficha} /></div>
             </section>
           )}
+          {guardados.revision && <PanelRevision id={id} revision={guardados.revision} sucio={sucio} alIr={irA} alAplicar={(t) => setTextos(t.textos)} />}
           {documentos.length > 0 && (
             <section className="panel">
               <div className="panel-cabecera"><h2>Memorias generadas</h2><Link to="../auditoria">Auditar</Link></div>
@@ -108,6 +124,7 @@ function Editor({ id, guardados, ficha }: { id: string; guardados: TextosMemoria
         </div>
       </div>
       {insertar && <ModalInsertar ficha={ficha} alElegir={insertarDato} alCerrar={() => setInsertar(false)} />}
+      {revisar && <ModalRevisar id={id} textos={textos} alCerrar={() => setRevisar(false)} />}
       {bloqueo.state === 'blocked' && (
         <Modal titulo="Hay cambios sin guardar" enviar="Salir sin guardar" peligro alCerrar={() => bloqueo.reset()} alEnviar={() => bloqueo.proceed()}>
           <p>Si sales ahora, se pierde lo que has escrito en la memoria desde la última vez que guardaste.</p>

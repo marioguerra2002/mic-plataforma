@@ -14,7 +14,7 @@ from .motor import mic_core as m
 from .rutas import documentos, entregables, ficha, hoja, lectura, mediciones, normativa, proyectos, visita
 from .rutas.comun import BD
 from .servicios import archivos, plano, red
-from .servicios import lectura as serv_lectura
+from .servicios import ia
 from .servicios import mediciones as serv_mediciones
 from .servicios import normativa as serv_normativa
 from .servicios import visita as serv_visita
@@ -31,7 +31,7 @@ async def ciclo(_: FastAPI):
         tarea.cancel()
 
 
-app = FastAPI(title="Plataforma MIC", version="0.4.0", lifespan=ciclo, docs_url="/docs", redoc_url=None)
+app = FastAPI(title="Plataforma MIC", version="0.5.0", lifespan=ciclo, docs_url="/docs", redoc_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 
 
@@ -60,7 +60,7 @@ def catalogo():
             "conversiones": {k: list(v) for k, v in REGLAS["conversiones"].items()}, "secciones_memoria": SECCIONES,
             "diametros": red.DIAMETROS, "tipos_nodo": red.TIPOS_NODO, "tipos_equipo": red.TIPOS_EQUIPO, "escalas": plano.ESCALAS,
             "tipos_documento": list(archivos.SUBIDOS), "tipos_auditables": list(AUDITABLES), "extensiones": sorted(archivos.EXTENSIONES), "visita": serv_visita.SECCIONES,
-            "capitulos": serv_mediciones.CAPITULOS, "lectura_ia": serv_lectura.activa()}
+            "capitulos": serv_mediciones.CAPITULOS, "ia": ia.activa()}
 
 
 for modulo in (proyectos, hoja, ficha, visita, documentos, entregables, mediciones, lectura, normativa):

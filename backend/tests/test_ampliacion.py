@@ -165,49 +165,25 @@ def subir_plano(cliente, u):
 
 
 def test_lectura_desactivada_sin_clave(cliente, u):
-    assert cliente.get("/catalogo").json()["lectura_ia"] is False
+    assert cliente.get("/catalogo").json()["ia"] is False
     r = cliente.post(f"{u}/lectura", json={"documento_id": subir_plano(cliente, u)})
     assert r.status_code == 422 and "desactivada" in r.json()["detail"]
 
 
-def respuesta_sse(texto, stop):
-    """Lo que envía la API al pedir la respuesta por partes."""
-    ev = [{"type": "message_start", "message": {"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-6", "content": [], "stop_reason": None,
-                                                "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}},
-          {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
-          {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": texto}},
-          {"type": "content_block_stop", "index": 0},
-          {"type": "message_delta", "delta": {"stop_reason": stop, "stop_sequence": None}, "usage": {"output_tokens": 9}}, {"type": "message_stop"}]
-    return "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in ev)
-
-
 @pytest.fixture
-def ia(monkeypatch):
-    """Sustituye la API de Claude por una respuesta fija. Comprueba el recorrido, no lo bien que lee la IA."""
-    import anthropic
-    from pydantic import SecretStr
-
-    from app.servicios import lectura
-    x = {"estado": 200, "texto": json.dumps(PROPUESTA), "stop": "end_turn", "peticiones": []}
-
-    def contestar(q):
-        x["peticiones"].append(json.loads(q.content))
-        if x["estado"] != 200:
-            return httpx2.Response(x["estado"], json={"type": "error", "error": {"type": "authentication_error", "message": "no"}})
-        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, text=respuesta_sse(x["texto"], x["stop"]))
-    monkeypatch.setattr(lectura.ajustes, "clave_ia", SecretStr("clave-ficticia"))
-    monkeypatch.setattr(lectura, "_cliente", lambda: anthropic.Anthropic(api_key="x", max_retries=0, http_client=httpx2.Client(transport=httpx2.MockTransport(contestar))))
-    return x
+def plano_leido(ia):
+    ia["texto"] = json.dumps(PROPUESTA)
+    return ia
 
 
-def test_lectura_revision_y_paso_al_plano(cliente, u, ia):
+def test_lectura_revision_y_paso_al_plano(cliente, u, plano_leido):
     doc = subir_plano(cliente, u)
     antes = cliente.get(f"{u}/red").json()
     r = cliente.post(f"{u}/lectura", json={"documento_id": doc})
     assert r.status_code == 200, r.text
     q = r.json()
     assert len(q["tramos"]) == 1 and "descartado 1" in q["dudas"][-1]
-    pedido = ia["peticiones"][0]
+    pedido = plano_leido["peticiones"][0]
     assert pedido["model"] == "claude-opus-5-6" and pedido["messages"][0]["content"][0]["type"] == "image" and pedido["output_config"]["format"]["type"] == "json_schema"
     assert cliente.get(f"{u}/red").json()["version"] == antes["version"]  # leer no cambia nada
     envio = {"documento_id": doc, "version": antes["version"], "revisado_por": "Técnico Ficticio", "propuesta": q}
@@ -230,14 +206,14 @@ def test_lectura_revision_y_paso_al_plano(cliente, u, ia):
 
 
 @pytest.mark.parametrize("cambio, texto", [({"estado": 401}, "no acepta la clave"), ({"stop": "refusal", "texto": ""}, "rechazado"),
-                                           ({"stop": "max_tokens", "texto": '{"recinto"'}, "demasiados"), ({"texto": "{}"}, "formato")])
-def test_lectura_fallida_se_explica(cliente, u, ia, cambio, texto):
-    ia.update(cambio)
+                                           ({"stop": "max_tokens", "texto": '{"recinto"'}, "demasiado largo"), ({"texto": "{}"}, "formato")])
+def test_lectura_fallida_se_explica(cliente, u, plano_leido, cambio, texto):
+    plano_leido.update(cambio)
     r = cliente.post(f"{u}/lectura", json={"documento_id": subir_plano(cliente, u)})
     assert r.status_code == 422 and texto in r.json()["detail"], r.text
 
 
-def test_lectura_de_dxf_envia_metros(cliente, u, ia):
+def test_lectura_de_dxf_envia_metros(cliente, u, plano_leido):
     doc = ezdxf.new("R2010")
     doc.header["$INSUNITS"] = 4
     doc.modelspace().add_line((1000, 1000), (13000, 1000))
@@ -245,7 +221,7 @@ def test_lectura_de_dxf_envia_metros(cliente, u, ia):
     doc.write(s)
     d = cliente.post(f"{u}/documentos", files={"archivo": ("planta.dxf", s.getvalue().encode())}, data={"tipo": "Plano recibido"}).json()
     assert cliente.post(f"{u}/lectura", json={"documento_id": d["id"]}).status_code == 200
-    assert "[[[0.0,0.0],[12.0,0.0]]]" in ia["peticiones"][0]["messages"][0]["content"][0]["text"]
+    assert "[[[0.0,0.0],[12.0,0.0]]]" in plano_leido["peticiones"][0]["messages"][0]["content"][0]["text"]
 
 
 # ---------- actualización ----------

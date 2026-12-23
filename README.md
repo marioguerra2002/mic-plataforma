@@ -71,6 +71,7 @@ docker compose exec -u root api chown -R mic /datos/archivos
 - **Mediciones:** las cantidades de tubería, accesorios, boquillas y equipos salen del plano. Los precios los pone el técnico, con su origen. Se descargan en Excel.
 - **Normativa vigilada:** consulta en el BOE las normas de la lista y avisa en los proyectos que las usan cuando cambian o dejan de estar vigentes. No modifica la matriz normativa.
 - **Memoria y auditoría:** el Word sale de la plantilla y los datos; la auditoría compara los documentos con la ficha.
+- **Revisión de la memoria con IA (desactivada):** señala contradicciones, explicaciones incompletas, frases confusas y texto que no encaja, para aceptar o descartar cada propuesta.
 
 Límites actuales:
 
@@ -95,7 +96,7 @@ Límites actuales:
 - **Trazado:** el plano y el 3D editan la misma red (`frontend/src/red/almacen.ts`). El backend la guarda y genera los archivos en `backend/app/servicios/`.
 - **Reglas:** `backend/app/motor/` contiene los programas de las skills de Claude, y `reglas_mic.json` los campos, estados y criterios. Son una copia: un cambio en las reglas hay que hacerlo también en las skills. `ficha.py` tiene aquí un pequeño añadido.
 - **Base de datos:** los cambios de estructura van en `backend/migraciones/` y se aplican al arrancar.
-- **IA:** desactivada mientras no haya clave. Ver el apartado siguiente.
+- **IA:** desactivada mientras no haya clave. Ver «Lectura de planos con IA» y «Revisión de la memoria con IA».
 
 ## Vigilancia de la normativa
 
@@ -112,6 +113,12 @@ El recorrido está preparado: se elige un plano (DXF, DWG, PDF o imagen), la API
 **Está desactivada y sin probar con planos reales**, porque necesita una clave de pago por uso de la [API de Claude](https://platform.claude.com). Las pruebas usan respuestas simuladas: comprueban el recorrido, no lo bien que lee. Para activarla, pon la clave en `MIC_CLAVE_IA`, en `.env`, y ejecuta `docker compose up -d`.
 
 Cada plano que se lee se envía a Anthropic, y el modelo elegido (`claude-opus-5-6`) exige que lo conserven 30 días. Conviene que el despacho lo autorice antes. El código está en `backend/app/servicios/lectura.py`.
+
+## Revisión de la memoria con IA
+
+El botón «Revisar con IA» de la pantalla Memoria envía los textos y los datos de la ficha a la API de Claude y guarda lo que señala. No cambia nada: cada propuesta se acepta o se descarta. Si una corrección toca una cantidad, una norma o un dato de la ficha, la plataforma no deja aplicarla y hay que hacerla a mano. Lo que quede sin resolver sale en la auditoría como aviso.
+
+**Está desactivada y sin probar con la IA real.** Usa la misma clave que la lectura de planos, y los textos enviados también se conservan 30 días. El titular, el emplazamiento y el técnico de la ficha no se envían, pero sí los nombres que alguien haya escrito a mano en el texto. El código está en `backend/app/servicios/revision.py`.
 
 ## Programar
 

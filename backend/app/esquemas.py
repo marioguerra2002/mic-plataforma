@@ -235,6 +235,22 @@ class Propuesta(Modelo):
     dudas: list[str]
 
 
+class HallazgoIA(Modelo):
+    apartado: str
+    tipo: Literal["contradiccion", "incompleto", "confuso", "ortografia", "ajeno"]
+    frase: str
+    problema: str
+    propuesta: str | None
+
+
+class HallazgosIA(Modelo):
+    hallazgos: list[HallazgoIA]
+
+
+class Decision(Modelo):
+    decision: Literal["aceptado", "descartado", "pendiente"]
+
+
 class PeticionLectura(Modelo):
     documento_id: uuid.UUID
     unidad: Literal["mm", "cm", "m"] | None = None
