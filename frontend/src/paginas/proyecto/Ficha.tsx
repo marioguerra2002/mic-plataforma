@@ -1,6 +1,6 @@
 import { Check, Plus, Save, Upload } from 'lucide-react'
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { useCatalogo, useFicha } from '../../api/consultas'
 import type { Dato, Discrepancia, Fuente, Norma } from '../../api/tipos'
 import { conUnidad, fecha, valor } from '../../componentes/formato'
@@ -21,7 +21,7 @@ export function Component() {
   const id = useParams().id!
   const ficha = useFicha(id)
   const catalogo = useCatalogo().data!
-  const [pestana, setPestana] = useState<'datos' | 'pendientes' | 'discrepancias' | 'normativa' | 'fuentes' | 'cambios'>('datos')
+  const [pestana, setPestana] = useState<'datos' | 'pendientes' | 'discrepancias' | 'normativa' | 'fuentes' | 'cambios'>(useSearchParams()[0].get('ver') === 'normativa' ? 'normativa' : 'datos')
   const [abierto, setAbierto] = useState<Abierto | null>(null)
   const [busqueda, setBusqueda] = useState('')
   const [soloPendientes, setSoloPendientes] = useState(false)
@@ -65,7 +65,7 @@ export function Component() {
       </div>
       <Pestanas activa={pestana} alCambiar={setPestana} opciones={[
         { id: 'datos', texto: 'Datos' }, { id: 'pendientes', texto: 'Qué falta', cuenta: criticas }, { id: 'discrepancias', texto: 'Contradicciones', cuenta: abiertas.length },
-        { id: 'normativa', texto: 'Normativa' }, { id: 'fuentes', texto: 'Fuentes' }, { id: 'cambios', texto: 'Historial' }]} />
+        { id: 'normativa', texto: 'Normativa', cuenta: f.normativa.filter((n) => n.aviso).length }, { id: 'fuentes', texto: 'Fuentes' }, { id: 'cambios', texto: 'Historial' }]} />
 
       {pestana === 'datos' && (
         <div className="pila">
@@ -138,17 +138,18 @@ export function Component() {
 
       {pestana === 'normativa' && (
         <section className="panel">
-          <div className="panel-cabecera"><h2>Matriz normativa</h2><Boton icono={<Plus size={15} />} onClick={() => setAbierto({ m: 'norma' })}>Añadir norma</Boton></div>
+          <div className="panel-cabecera"><h2>Matriz normativa</h2><div className="acciones"><Link to="/normativa">Normas vigiladas</Link><Boton icono={<Plus size={15} />} onClick={() => setAbierto({ m: 'norma' })}>Añadir norma</Boton></div></div>
           {!f.normativa.length && <Vacio titulo="Sin normas todavía"><p>El técnico indica qué normas aplican, con su edición y apartado, y la evidencia de que se cumplen.</p></Vacio>}
           {f.normativa.length > 0 && (
             <table className="apilable">
-              <thead><tr><th>ID</th><th>Norma</th><th>Requisito</th><th>Evidencia</th><th>Aplica</th><th>Verificación</th></tr></thead>
+              <thead><tr><th>ID</th><th>Norma</th><th>Requisito</th><th>Evidencia</th><th>Aplica</th><th>Verificación</th><th>En el BOE</th></tr></thead>
               <tbody>
                 {f.normativa.map((n) => (
                   <tr key={n.id} className="fila-boton" onClick={() => setAbierto({ m: 'norma', n })}>
                     <td className="codigo">{n.id}</td>
                     <td><button type="button" className="enlace">{n.referencia}</button><div className="tenue">{[n.edicion, n.apartado && `apartado ${n.apartado}`].filter(Boolean).join(', ')}</div></td>
                     <td>{n.requisito}</td><td>{n.evidencia}</td><td>{n.aplicabilidad}</td><td>{n.verificacion && <Estado>{n.verificacion}</Estado>}</td>
+                    <td>{n.aviso ? <span className="texto-aviso">{n.aviso}</span> : <span className="tenue">{!n.vigilada ? 'No se vigila' : n.comprobada ? 'Sin cambios' : 'Sin consultar'}</span>}</td>
                   </tr>
                 ))}
               </tbody>

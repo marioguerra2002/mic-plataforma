@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { pedir } from '../../api/cliente'
-import { useAccion, useCatalogo } from '../../api/consultas'
+import { useAccion, useCatalogo, useNormativa } from '../../api/consultas'
 import type { Dato, Discrepancia, Documento, Entrada, Ficha, Fuente, Norma } from '../../api/tipos'
 import { hoy, leerNumero, valor } from '../../componentes/formato'
 import { Campo, Modal } from '../../componentes/ui'
@@ -184,19 +184,37 @@ export function ModalFuente({ proyecto, ficha, fuente, alCerrar }: Base & { fuen
   )
 }
 
+const AUTOMATICA = 'auto'
+
 export function ModalNorma({ proyecto, ficha, norma, alCerrar }: Base & { norma?: Norma }) {
   const [n, setN] = useState({
     referencia: norma?.referencia ?? '', edicion: norma?.edicion ?? '', apartado: norma?.apartado ?? '', aplicabilidad: norma?.aplicabilidad ?? 'Por verificar',
     requisito: norma?.requisito ?? '', evidencia: norma?.evidencia ?? '', verificacion: norma?.verificacion ?? 'Pendiente', responsable: norma?.responsable ?? '',
     fecha_consulta: norma?.fecha_consulta ?? hoy(),
   })
-  const guardar = useCambios(proyecto, 'Norma guardada')
+  const vigiladas = useNormativa().data?.normas ?? []
+  const [boe, setBoe] = useState(norma?.boe ?? AUTOMATICA)
+  const guardar = useAccion(async () => {
+    const id = norma?.id ?? siguienteId(ficha.normativa, 'NOR')
+    // Si solo cambia el enlace con el BOE, la ficha no se toca y no abre otra revisión.
+    if (!norma || Object.entries(n).some(([k, v]) => v !== (norma[k as keyof typeof n] ?? ''))) {
+      await pedir<Ficha>(`/proyectos/${proyecto}/ficha/cambios`, { metodo: 'POST', cuerpo: { normativa: [{ id, ...n, fecha_consulta: n.fecha_consulta || null }] } })
+    }
+    if (boe !== (norma?.boe ?? AUTOMATICA)) await pedir(`/proyectos/${proyecto}/ficha/normativa/${id}/boe`, { metodo: 'PUT', cuerpo: { boe: boe === AUTOMATICA ? null : boe } })
+  }, { proyecto, hecho: 'Norma guardada' })
   const pon = (k: keyof typeof n) => (e: { target: { value: string } }) => setN((x) => ({ ...x, [k]: e.target.value }))
   const conforme = n.verificacion === 'Conforme' && n.aplicabilidad === 'Aplica'
   return (
-    <Modal titulo={norma ? `Norma ${norma.id}` : 'Añadir norma'} descripcion="La vigencia se comprueba en la fuente oficial. La plataforma no la verifica." ancho="amplio"
+    <Modal titulo={norma ? `Norma ${norma.id}` : 'Añadir norma'} descripcion="La plataforma avisa de los cambios publicados en el BOE. Si afectan al proyecto, lo decide el técnico." ancho="amplio"
       alCerrar={alCerrar} error={guardar.error} ocupado={guardar.isPending}
-      alEnviar={() => guardar.mutate({ normativa: [{ id: norma?.id ?? siguienteId(ficha.normativa, 'NOR'), ...n, fecha_consulta: n.fecha_consulta || null }] }, { onSuccess: alCerrar })}>
+      alEnviar={() => guardar.mutate(undefined, { onSuccess: alCerrar })}>
+      {norma?.aviso && (
+        <div className="mensaje mensaje-aviso"><div>
+          {norma.aviso} {norma.vigilada && <a href={`https://www.boe.es/buscar/act.php?id=${norma.vigilada}`} target="_blank" rel="noreferrer">Ver en el BOE</a>}
+          {norma.cambios_boe.length > 0 && <ul>{norma.cambios_boe.map((t) => <li key={t}>{t}</li>)}</ul>}
+          <p>Cuando lo hayas revisado, cambia la fecha de consulta.</p>
+        </div></div>
+      )}
       <div className="campos">
         <Campo etiqueta="Norma" ancho="todo"><input required autoFocus value={n.referencia} onChange={pon('referencia')} /></Campo>
         <Campo etiqueta="Edición"><input required={conforme} value={n.edicion} onChange={pon('edicion')} /></Campo>
@@ -207,6 +225,10 @@ export function ModalNorma({ proyecto, ficha, norma, alCerrar }: Base & { norma?
         <Campo etiqueta="Verificación"><select value={n.verificacion} onChange={pon('verificacion')}>{['Pendiente', 'Conforme', 'No conforme', 'No aplica'].map((x) => <option key={x}>{x}</option>)}</select></Campo>
         <Campo etiqueta="Responsable"><input required={conforme} value={n.responsable} onChange={pon('responsable')} /></Campo>
         <Campo etiqueta="Fecha de consulta"><input type="date" value={n.fecha_consulta} onChange={pon('fecha_consulta')} /></Campo>
+        <Campo etiqueta="Vigilar en el BOE" ancho="todo"><select value={boe} onChange={(e) => setBoe(e.target.value)}>
+          <option value={AUTOMATICA}>Buscarla por el número de la norma</option><option value="">No vigilarla</option>
+          {vigiladas.map((v) => <option key={v.id} value={v.id}>{v.titulo}</option>)}
+        </select></Campo>
       </div>
     </Modal>
   )

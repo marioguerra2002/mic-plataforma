@@ -13,6 +13,7 @@ sys.path.insert(0, str(RAIZ))
 principal = make_url(os.environ.get("MIC_BASE_DATOS", "postgresql+psycopg://mic:mic@localhost:5432/mic"))
 pruebas = principal.set(database=f"{principal.database}_pruebas")
 os.environ["MIC_BASE_DATOS"] = pruebas.render_as_string(hide_password=False)
+os.environ["MIC_NORMATIVA_DIAS"] = "0"  # las pruebas no salen a internet
 os.environ["MIC_CARPETA_ARCHIVOS"] = tempfile.mkdtemp(prefix="mic-pruebas-")
 
 

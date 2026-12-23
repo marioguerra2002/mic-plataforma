@@ -121,10 +121,10 @@ export function MensajeError({ error }: { error: Error }) {
 }
 
 const TONO_ESTADO: Record<string, string> = {
-  VALIDADO: 'bien', MEDIDO: 'bien', DOCUMENTADO: 'bien', APROBADO: 'bien', EMITIDO: 'bien', 'SIN FALLOS': 'bien', CERRADA: 'bien', Conforme: 'bien',
+  VALIDADO: 'bien', MEDIDO: 'bien', DOCUMENTADO: 'bien', APROBADO: 'bien', EMITIDO: 'bien', 'SIN FALLOS': 'bien', CERRADA: 'bien', Conforme: 'bien', Vigente: 'bien',
   'HIPÓTESIS AUTORIZADA': 'azul', 'EN REVISIÓN': 'azul',
   'POR VALIDAR': 'aviso', 'CON AVISOS': 'aviso', 'Por verificar': 'aviso', Pendiente: 'aviso',
-  PENDIENTE: 'mal', ABIERTA: 'mal', 'NO SUPERADA': 'mal', 'No conforme': 'mal',
+  PENDIENTE: 'mal', ABIERTA: 'mal', 'NO SUPERADA': 'mal', 'No conforme': 'mal', Derogada: 'mal', Anulada: 'mal', 'Vigencia agotada': 'mal',
 }
 
 export function Estado({ children }: { children: string }) {

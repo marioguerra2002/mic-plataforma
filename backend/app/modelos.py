@@ -121,6 +121,49 @@ class Norma(DeProyecto, Base):
     verificacion: Mapped[str | None]
     responsable: Mapped[str | None]
     fecha_consulta: Mapped[dt.date | None] = mapped_column(Date)
+    # Norma del BOE que se vigila para esta fila. Nulo: se busca por el número que aparezca en la referencia. Vacío: ninguna.
+    boe: Mapped[str | None]
+
+
+class NormaBoe(Base):
+    """Norma que se vigila en el BOE, común a todos los proyectos. Guarda lo último que respondió."""
+
+    __tablename__ = "norma_boe"
+
+    id: Mapped[str] = mapped_column(primary_key=True)  # BOE-A-2017-6606
+    titulo: Mapped[str]
+    numero: Mapped[str | None]  # 513/2017
+    situacion: Mapped[str | None]
+    actualizada: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    posteriores: Mapped[list] = mapped_column(JSONB, default=list)
+    consultada: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    intentada: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    error: Mapped[str | None]
+    cambios: Mapped[list["CambioBoe"]] = _hijos("CambioBoe", "CambioBoe.id.desc()")
+
+
+class CambioBoe(Base):
+    """Un cambio detectado entre dos consultas."""
+
+    __tablename__ = "cambio_boe"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    norma_id: Mapped[str] = mapped_column(ForeignKey("norma_boe.id", ondelete="CASCADE"), index=True)
+    detectado: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    textos: Mapped[list] = mapped_column(JSONB)
+
+
+class ConsultaBoe(Base):
+    """Registro de cada comprobación, haya cambios o no."""
+
+    __tablename__ = "consulta_boe"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    momento: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    automatica: Mapped[bool]
+    comprobadas: Mapped[int]
+    cambiadas: Mapped[int]
+    fallidas: Mapped[int]
 
 
 class Cambio(DeProyecto, Base):

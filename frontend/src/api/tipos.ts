@@ -86,6 +86,19 @@ export interface Discrepancia {
 export interface Norma {
   id: string; referencia: string | null; edicion: string | null; apartado: string | null; aplicabilidad: string | null; requisito: string | null
   evidencia: string | null; verificacion: string | null; responsable: string | null; fecha_consulta: string | null
+  /** Enlace elegido a mano. Nulo: se busca por el número. Vacío: no se vigila. */
+  boe: string | null
+  vigilada: string | null; comprobada: string | null; aviso: string | null; cambios_boe: string[]
+}
+
+export interface NormaVigilada {
+  id: string; titulo: string; situacion: string | null; actualizada: string | null; consultada: string | null; error: string | null; url: string
+  usos: { proyecto: string; codigo: string; norma: string; aviso: string | null }[]
+  cambios: { detectado: string; textos: string[] }[]
+}
+export interface Normativa {
+  dias: number; avisos: number; proxima: string | null; normas: NormaVigilada[]
+  consultas: { momento: string; automatica: boolean; comprobadas: number; cambiadas: number; fallidas: number }[]
 }
 export interface Cambio { revision: string; fecha: string | null; dato: string | null; antes: string | null; despues: string | null; motivo: string | null; decidido_por: string | null }
 

@@ -1,23 +1,37 @@
 """Punto de entrada de la API."""
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from .config import ajustes
 from .motor import REGLAS
 from .motor import mic_core as m
-from .rutas import documentos, entregables, ficha, hoja, lectura, mediciones, proyectos, visita
+from .rutas import documentos, entregables, ficha, hoja, lectura, mediciones, normativa, proyectos, visita
 from .rutas.comun import BD
 from .servicios import archivos, plano, red
 from .servicios import lectura as serv_lectura
 from .servicios import mediciones as serv_mediciones
+from .servicios import normativa as serv_normativa
 from .servicios import visita as serv_visita
 from .servicios.entregables import AUDITABLES, SECCIONES
 
 ETAPAS = ["Encargo", "Toma de datos", "Bases de diseño", "Diseño y cálculo", "Documentación", "Revisión y emisión", "Obra y cierre"]
 
-app = FastAPI(title="Plataforma MIC", version="0.3.0", docs_url="/docs", redoc_url=None)
+
+@asynccontextmanager
+async def ciclo(_: FastAPI):
+    tarea = asyncio.create_task(serv_normativa.vigilar()) if ajustes.normativa_dias else None
+    yield
+    if tarea:
+        tarea.cancel()
+
+
+app = FastAPI(title="Plataforma MIC", version="0.4.0", lifespan=ciclo, docs_url="/docs", redoc_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 
 
@@ -49,5 +63,5 @@ def catalogo():
             "capitulos": serv_mediciones.CAPITULOS, "lectura_ia": serv_lectura.activa()}
 
 
-for modulo in (proyectos, hoja, ficha, visita, documentos, entregables, mediciones, lectura):
+for modulo in (proyectos, hoja, ficha, visita, documentos, entregables, mediciones, lectura, normativa):
     app.include_router(modulo.r)

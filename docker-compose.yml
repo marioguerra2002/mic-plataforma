@@ -19,6 +19,7 @@ services:
     environment:
       MIC_BASE_DATOS: postgresql+psycopg://mic:${MIC_CLAVE_BD:?Falta MIC_CLAVE_BD. Copia .env.ejemplo como .env}@bd:5432/mic
       MIC_CONVERSOR_URL: http://conversor:8080
+      MIC_NORMATIVA_DIAS: ${MIC_NORMATIVA_DIAS:-7}
       MIC_CLAVE_IA: ${MIC_CLAVE_IA:-}
     volumes:
       - archivos:/datos/archivos

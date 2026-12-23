@@ -69,6 +69,7 @@ docker compose exec -u root api chown -R mic /datos/archivos
 - **Planos:** se dibujan tubos, boquillas, válvulas y equipos sobre el recinto, con un DXF o DWG de fondo si se quiere. Se descargan en PDF a escala, DXF y DWG.
 - **Modelo 3D:** se genera con los mismos datos. Se puede girar, medir y seleccionar elementos para cambiarlos. Se descarga en STEP y otros formatos.
 - **Mediciones:** las cantidades de tubería, accesorios, boquillas y equipos salen del plano. Los precios los pone el técnico, con su origen. Se descargan en Excel.
+- **Normativa vigilada:** consulta en el BOE las normas de la lista y avisa en los proyectos que las usan cuando cambian o dejan de estar vigentes. No modifica la matriz normativa.
 - **Memoria y auditoría:** el Word sale de la plantilla y los datos; la auditoría compara los documentos con la ficha.
 
 Límites actuales:
@@ -95,6 +96,14 @@ Límites actuales:
 - **Reglas:** `backend/app/motor/` contiene los programas de las skills de Claude, y `reglas_mic.json` los campos, estados y criterios. Son una copia: un cambio en las reglas hay que hacerlo también en las skills. `ficha.py` tiene aquí un pequeño añadido.
 - **Base de datos:** los cambios de estructura van en `backend/migraciones/` y se aplican al arrancar.
 - **IA:** desactivada mientras no haya clave. Ver el apartado siguiente.
+
+## Vigilancia de la normativa
+
+Cada 7 días, el servidor consulta las normas vigiladas en la [API de datos abiertos del BOE](https://www.boe.es/datosabiertos/api/api.php), que es pública y no necesita clave. Si el ordenador estaba apagado cuando tocaba, la consulta se hace al arrancar la plataforma. El plazo se cambia con `MIC_NORMATIVA_DIAS`, en `.env`; con 0 solo se consulta a mano.
+
+El aviso aparece cuando el BOE actualiza una norma después de la fecha de consulta anotada en el proyecto. El técnico la revisa, decide si le afecta y anota la nueva fecha. Una norma que ya no está vigente avisa siempre, salvo que esté marcada como «No aplica».
+
+La lista de partida (RIPCI, seguridad contra incendios en establecimientos industriales, alta tensión y Código Técnico) es provisional y se cambia en la propia web. No cubre las normas UNE y NFPA ni el Boletín Oficial de Canarias, y no busca normas nuevas que no estén en la lista.
 
 ## Lectura de planos con IA
 

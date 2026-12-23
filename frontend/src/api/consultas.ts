@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { avisar } from '../componentes/avisos'
 import { pedir } from './cliente'
-import type { Auditoria, Catalogo, Documento, Escena, Ficha, GeometriaBase, Mediciones, Proyecto, TextosMemoria } from './tipos'
+import type { Auditoria, Catalogo, Documento, Escena, Ficha, GeometriaBase, Mediciones, Proyecto, TextosMemoria, Normativa } from './tipos'
 
 const base = (id: string) => `/proyectos/${id}`
 
@@ -26,7 +26,10 @@ export const useGeometriaBase = (id: string, documento: string | undefined) =>
  * Una acción que cambia datos. Al terminar se vuelven a pedir los datos del proyecto (o la lista completa, sin proyecto).
  * El error se queda en `error`: lo muestra el modal que la ha lanzado.
  */
-export function useAccion<E, S = unknown>(accion: (e: E) => Promise<S>, opciones: { proyecto?: string; hecho?: string; fallo?: 'aviso' } = {}) {
+/** Se refresca sola de vez en cuando: la consulta al BOE la hace el servidor por su cuenta. */
+export const useNormativa = () => useQuery({ queryKey: ['normativa'], queryFn: () => pedir<Normativa>('/normativa'), refetchInterval: 10 * 60_000 })
+
+export function useAccion<E, S = unknown>(accion: (e: E) => Promise<S>, opciones: { proyecto?: string; hecho?: string; fallo?: 'aviso'; normativa?: boolean } = {}) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: accion,
@@ -34,6 +37,8 @@ export function useAccion<E, S = unknown>(accion: (e: E) => Promise<S>, opciones
       if (opciones.hecho) avisar(opciones.hecho)
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['proyectos'] }),
+        opciones.normativa ? qc.invalidateQueries({ queryKey: ['proyecto'] }) : undefined,
+        opciones.normativa || opciones.proyecto ? qc.invalidateQueries({ queryKey: ['normativa'] }) : undefined,
         opciones.proyecto ? qc.invalidateQueries({ queryKey: ['proyecto', opciones.proyecto] }) : undefined,
       ])
     },

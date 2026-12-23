@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +15,9 @@ class Ajustes(BaseSettings):
     tamano_maximo_mb: int = 100
     # Lectura de planos con IA. Sin clave, está desactivada y no se envía nada fuera.
     clave_ia: SecretStr = SecretStr("")
+    # Cada cuántos días se consulta en el BOE la normativa vigilada. Con 0 solo se consulta a mano.
+    normativa_dias: int = Field(7, ge=0, le=365)
+    boe_url: str = "https://www.boe.es/datosabiertos/api/legislacion-consolidada"
     modelo_ia: str = "claude-opus-5-6"
 
 

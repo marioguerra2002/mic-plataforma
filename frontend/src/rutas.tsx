@@ -14,6 +14,7 @@ export const rutas: RouteObject[] = [
     hydrateFallbackElement: <Cargando />,
     children: [
       { index: true, lazy: () => import('./paginas/Proyectos') },
+      { path: 'normativa', lazy: () => import('./paginas/Normativa') },
       {
         path: 'proyectos/:id',
         lazy: () => import('./paginas/proyecto/MarcoProyecto'),

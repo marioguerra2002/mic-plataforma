@@ -89,6 +89,18 @@ class Aprobacion(Modelo):
     fecha: dt.date
 
 
+class NormaVigilada(Modelo):
+    """Identificador del BOE o un enlace que lo contenga."""
+
+    boe: Texto
+
+
+class EnlaceNorma(Modelo):
+    """`None`: que se busque sola por el número. Cadena vacía: que no se vigile."""
+
+    boe: Annotated[str, StringConstraints(max_length=30)] | None
+
+
 class Textos(Modelo):
     textos: dict[str, Annotated[str, StringConstraints(max_length=20_000)]]
 

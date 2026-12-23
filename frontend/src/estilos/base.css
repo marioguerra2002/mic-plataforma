@@ -276,3 +276,13 @@ tbody tr:last-child td { border-bottom: 0; }
 .croquis-recinto { fill: none; stroke: var(--tinta); stroke-width: 2px; }
 .croquis-equipo { fill: rgb(154 91 19 / 0.09); stroke: #9a5b13; stroke-width: 1.5px; }
 .croquis-equipo.sin-medidas { stroke-dasharray: 5 4; }
+
+/* ---------- normativa vigilada ---------- */
+.cabecera-enlace { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; color: var(--tinta-2); font-weight: 500; }
+.texto-aviso { color: #653c04; }
+.norma-titulo { flex: 1; min-width: 0; font-size: 1rem; }
+.norma-vigilada { display: flex; flex-direction: column; gap: 0.7rem; }
+.norma-vigilada ul { padding-left: 1.1rem; }
+.norma-vigilada summary { cursor: pointer; font-weight: 500; }
+.norma-vigilada .usos { list-style: none; padding: 0; }
+.usos li { display: flex; flex-wrap: wrap; gap: 0.1rem 0.8rem; }
