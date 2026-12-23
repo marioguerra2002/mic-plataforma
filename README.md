@@ -96,7 +96,7 @@ Límites actuales:
 - **Trazado:** el plano y el 3D editan la misma red (`frontend/src/red/almacen.ts`). El backend la guarda y genera los archivos en `backend/app/servicios/`.
 - **Reglas:** `backend/app/motor/` contiene los programas de las skills de Claude, y `reglas_mic.json` los campos, estados y criterios. Son una copia: un cambio en las reglas hay que hacerlo también en las skills. `ficha.py` tiene aquí un pequeño añadido.
 - **Base de datos:** los cambios de estructura van en `backend/migraciones/` y se aplican al arrancar.
-- **IA:** desactivada mientras no haya clave. Ver «Lectura de planos con IA» y «Revisión de la memoria con IA».
+- **IA:** desactivada mientras no se configure. Ver «Lectura de planos con IA», «Revisión de la memoria con IA» y «Confianza de la IA».
 
 ## Vigilancia de la normativa
 
@@ -116,9 +116,21 @@ Cada plano que se lee se envía a Anthropic, y el modelo elegido (`claude-opus-5
 
 ## Revisión de la memoria con IA
 
-El botón «Revisar con IA» de la pantalla Memoria envía los textos y los datos de la ficha a la API de Claude y guarda lo que señala. No cambia nada: cada propuesta se acepta o se descarta. Si una corrección toca una cantidad, una norma o un dato de la ficha, la plataforma no deja aplicarla y hay que hacerla a mano. Lo que quede sin resolver sale en la auditoría como aviso.
+El botón «Revisar con IA» de la pantalla Memoria envía los textos y los datos de la ficha a la IA configurada y guarda lo que señala. No cambia nada: cada propuesta se acepta o se descarta. Si una corrección toca una cantidad, una norma o un dato de la ficha, la plataforma no deja aplicarla y hay que hacerla a mano. Lo que quede sin resolver sale en la auditoría como aviso.
 
-**Está desactivada y sin probar con la IA real.** Usa la misma clave que la lectura de planos, y los textos enviados también se conservan 30 días. El titular, el emplazamiento y el técnico de la ficha no se envían, pero sí los nombres que alguien haya escrito a mano en el texto. El código está en `backend/app/servicios/revision.py`.
+**Está desactivada y sin probar con la IA real.** Hay dos formas de activarla, en `.env`:
+
+- **Modelo local con [Ollama](https://ollama.com):** el texto no sale del ordenador. Ollama se instala fuera de Docker y tiene que estar abierto. Se pone el nombre del modelo en `MIC_IA_LOCAL_MODELO`. Si hay modelo local, se usa ese aunque también haya clave.
+- **API de Claude:** con `MIC_CLAVE_IA`, la misma clave que la lectura de planos. Los textos enviados también se conservan 30 días. El titular, el emplazamiento y el técnico de la ficha no se envían, pero sí los nombres que alguien haya escrito a mano en el texto. El código está en `backend/app/servicios/revision.py`.
+
+## Confianza de la IA
+
+La IA indica de 0 a 100 lo segura que está de cada cosa que propone. Por debajo de `MIC_CONFIANZA_MINIMA` (80 si no se cambia), la web avisa y no deja usarlo hasta que alguien marca que lo ha comprobado. Se comprueban siempre, diga lo que diga la IA:
+
+- **En un plano:** las medidas del recinto y los transformadores, bombas y depósitos.
+- **En la memoria:** las frases que citan un dato crítico de la ficha.
+
+También indica lo segura que está de no haberse dejado nada. Esa confianza la estima la propia IA y puede equivocarse estando muy segura: sirve para ordenar la revisión, no para saltársela.
 
 ## Programar
 

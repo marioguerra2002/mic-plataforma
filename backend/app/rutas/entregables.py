@@ -40,7 +40,7 @@ def revisar_con_ia(p: Lectura, s: BD):
 
 @r.post("/memoria/revision/{n}", tags=["Memoria"])
 def decidir_hallazgo(n: int, e: Decision, p: Escritura, s: BD):
-    revision.decidir(s, p, n, e.decision)
+    revision.decidir(s, p, n, e.decision, e.comprobado)
     return _memoria(p)
 
 

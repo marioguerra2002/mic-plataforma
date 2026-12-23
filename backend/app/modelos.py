@@ -303,6 +303,8 @@ class RevisionMemoria(Base):
     creada: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
     textos: Mapped[dict] = mapped_column(JSONB)  # los que se revisaron, con las correcciones aceptadas
     hallazgos: Mapped[list] = mapped_column(JSONB)
+    confianza: Mapped[int | None]  # de haber encontrado todos los problemas
+    modelo: Mapped[str | None]
 
 
 class PlanoBase(Base):

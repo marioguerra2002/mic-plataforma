@@ -194,10 +194,14 @@ class PartidaE(Modelo):
 # ---------- propuesta que sale de leer un plano ----------
 # Es también el contrato con la IA: todos los campos son obligatorios y lo que el plano no dice va a null.
 
+Confianza = Annotated[int, Field(ge=0, le=100)]
+
+
 class RecintoP(Modelo):
     largo: float | None
     ancho: float | None
     alto: float | None
+    confianza: Confianza
 
 
 class EquipoP(Modelo):
@@ -210,6 +214,7 @@ class EquipoP(Modelo):
     largo: float | None
     ancho: float | None
     alto: float | None
+    confianza: Confianza
 
 
 class NodoP(Modelo):
@@ -218,6 +223,7 @@ class NodoP(Modelo):
     x: float
     y: float
     z: float | None
+    confianza: Confianza
 
 
 class TramoP(Modelo):
@@ -225,6 +231,7 @@ class TramoP(Modelo):
     hasta: str
     dn: int | None
     material: str | None
+    confianza: Confianza
 
 
 class Propuesta(Modelo):
@@ -233,6 +240,33 @@ class Propuesta(Modelo):
     nodos: list[NodoP]
     tramos: list[TramoP]
     dudas: list[str]
+    confianza: Confianza  # de que no falta nada
+
+
+# La misma propuesta cuando vuelve de la pantalla, con lo que una persona ha comprobado contra el plano.
+
+class RecintoR(RecintoP):
+    comprobado: bool = False
+
+
+class EquipoR(EquipoP):
+    comprobado: bool = False
+
+
+class NodoR(NodoP):
+    comprobado: bool = False
+
+
+class TramoR(TramoP):
+    comprobado: bool = False
+
+
+class PropuestaRevisada(Propuesta):
+    recinto: RecintoR
+    equipos: list[EquipoR]
+    nodos: list[NodoR]
+    tramos: list[TramoR]
+    comprobado: bool = False
 
 
 class HallazgoIA(Modelo):
@@ -241,14 +275,17 @@ class HallazgoIA(Modelo):
     frase: str
     problema: str
     propuesta: str | None
+    confianza: Confianza
 
 
 class HallazgosIA(Modelo):
     hallazgos: list[HallazgoIA]
+    confianza: Confianza
 
 
 class Decision(Modelo):
     decision: Literal["aceptado", "descartado", "pendiente"]
+    comprobado: bool = False
 
 
 class PeticionLectura(Modelo):
@@ -262,7 +299,7 @@ class AplicarLectura(Modelo):
     documento_id: uuid.UUID
     version: int
     revisado_por: Texto
-    propuesta: Propuesta
+    propuesta: PropuestaRevisada
 
 
 class PlanoBaseE(Modelo):

@@ -30,8 +30,8 @@ export interface Catalogo {
   extensiones: string[]
   visita: { id: string; titulo: string; campos: string[] }[]
   capitulos: string[]
-  /** Hay clave de la API de Claude: se pueden leer planos y revisar la memoria con IA. */
-  ia: boolean
+  /** Qué IA hace cada cosa. Nulo: desactivada. */
+  ia: { planos: 'claude' | null; memoria: 'claude' | 'local' | null; confianza_minima: number }
 }
 
 export interface Proyecto {
@@ -159,9 +159,12 @@ export interface Hallazgo {
   problema: string
   /** Nulo: hay que corregirlo a mano. */
   propuesta: string | null
+  confianza: number | null
+  /** Por qué hay que comprobarlo a mano. Vacío: no hace falta. */
+  motivos: string[]
   estado: 'pendiente' | 'aceptado' | 'descartado' | 'cambiado'
 }
-export interface RevisionMemoria { creada: string; al_dia: boolean; hallazgos: Hallazgo[] }
+export interface RevisionMemoria { creada: string; al_dia: boolean; confianza: number | null; poco_segura: boolean; modelo: string | null; hallazgos: Hallazgo[] }
 export interface TextosMemoria { textos: Record<string, string>; avisos: string[]; revision: RevisionMemoria | null }
 
 export interface Auditoria {
@@ -217,11 +220,13 @@ export interface Partida {
 }
 export interface Mediciones { partidas: Partida[]; capitulos: string[]; total: number; sin_precio: number; avisos: string[]; nota: string }
 
+/** Lo segura que está la IA, de 0 a 100, y si alguien ya lo ha comprobado contra el plano. */
+interface Fiable { confianza: number; comprobado?: boolean }
 /** Lo que propone la IA al leer un plano. Null es «el plano no lo dice». */
-export interface Propuesta {
-  recinto: Medidas
-  equipos: (Medidas & { tipo: TipoEquipo; nombre: string; x: number; y: number; z: number | null; giro: number })[]
-  nodos: { clave: string; tipo: TipoNodo; x: number; y: number; z: number | null }[]
-  tramos: { desde: string; hasta: string; dn: number | null; material: string | null }[]
+export interface Propuesta extends Fiable {
+  recinto: Medidas & Fiable
+  equipos: (Medidas & Fiable & { tipo: TipoEquipo; nombre: string; x: number; y: number; z: number | null; giro: number })[]
+  nodos: (Fiable & { clave: string; tipo: TipoNodo; x: number; y: number; z: number | null })[]
+  tramos: (Fiable & { desde: string; hasta: string; dn: number | null; material: string | null })[]
   dudas: string[]
 }

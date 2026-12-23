@@ -15,7 +15,7 @@ interface Leida { documento: string; nombre: string; propuesta: Propuesta }
 
 /** La lectura se paga: se guarda en el navegador para no perderla al recargar o salir. */
 function useLeida(id: string) {
-  const clave = `mic-lectura-${id}`
+  const clave = `mic-lectura-2-${id}`
   const [l, setL] = useState<Leida | null>(() => {
     try { return JSON.parse(localStorage.getItem(clave) ?? 'null') } catch { return null }
   })
@@ -28,7 +28,7 @@ function useLeida(id: string) {
 
 export function Component() {
   const id = useParams().id!
-  const activa = useCatalogo().data!.ia
+  const activa = useCatalogo().data!.ia.planos !== null
   const [leida, setLeida] = useLeida(id)
   return (
     <main className="pagina">
@@ -87,6 +87,16 @@ function Elegir({ id, activa, alLeer }: { id: string; activa: boolean; alLeer: (
   )
 }
 
+function Comprobar({ c, hecho, que, critico, alCambiar }: { c: number; hecho?: boolean; que: string; critico?: boolean; alCambiar: (v: boolean) => void }) {
+  const minimo = useCatalogo().data!.ia.confianza_minima
+  if (c >= minimo && !critico) return <span className="tenue">{c} %</span>
+  return (
+    <label className={`marcar comprobar ${hecho ? 'hecho' : ''}`} title={c < minimo ? 'La IA no está segura' : 'Dato crítico: se comprueba siempre'}>
+      <input type="checkbox" checked={Boolean(hecho)} aria-label={`Comprobado: ${que}`} onChange={(e) => alCambiar(e.target.checked)} /> {c} %{c >= minimo && ' · crítico'}
+    </label>
+  )
+}
+
 function Celda({ v, etiqueta, falta, alCambiar }: { v: number | null; etiqueta: string; falta?: boolean; alCambiar: (n: number | null) => void }) {
   const [t, setT] = useState(valor(v))
   useEffect(() => setT(valor(v)), [v])
@@ -114,24 +124,34 @@ function Revisar({ id, l, alCambiar, alTerminar }: { id: string; l: Leida; alCam
   const quitarNodo = (clave: string) => alCambiar({ ...p, nodos: p.nodos.filter((n) => n.clave !== clave), tramos: p.tramos.filter((t) => t.desde !== clave && t.hasta !== clave) })
   const sinAltura = p.nodos.filter((n) => n.z === null).length + p.equipos.filter((e) => e.z === null).length
   const sinDn = p.tramos.filter((t) => t.dn === null).length
+  const dudoso = (x: { confianza: number }) => x.confianza < catalogo.ia.confianza_minima
+  const critico = (e: { tipo: string }) => e.tipo !== 'obstaculo'
+  const hayRecinto = [p.recinto.largo, p.recinto.ancho, p.recinto.alto].some((v) => v !== null)
+  const sinComprobar = Number(hayRecinto && !p.recinto.comprobado) + p.equipos.filter((e) => !e.comprobado && (critico(e) || dudoso(e))).length
+    + [...p.nodos, ...p.tramos].filter((x) => !x.comprobado && dudoso(x)).length + Number(dudoso(p) && !p.comprobado)
   const Quitar = ({ que, alPulsar }: { que: string; alPulsar: () => void }) => <button type="button" className="icono" aria-label={`Quitar ${que}`} title="Quitar" onClick={alPulsar}><X size={16} /></button>
   if (!escena.data) return escena.error ? <MensajeError error={escena.error} /> : <Cargando />
   const hay = escena.data.nodos.length + escena.data.equipos.length > 0
   return (
     <div className="pila lectura">
+      {(sinComprobar > 0 || dudoso(p)) && <div className={`mensaje ${sinComprobar ? 'mensaje-aviso' : ''}`} role="status"><div><strong>Revisión manual: {sinComprobar === 0 ? 'todo comprobado' : sinComprobar === 1 ? 'queda 1 cosa por comprobar' : `quedan ${sinComprobar} cosas por comprobar`}</strong>
+        <div>Compáralas con el plano y marca su casilla. Son las que la IA ve con menos del {catalogo.ia.confianza_minima} % de confianza y, siempre, el recinto y los equipos. La confianza la estima la propia IA y también puede equivocarse.</div>
+        {dudoso(p) && <label className="marcar"><input type="checkbox" checked={Boolean(p.comprobado)} onChange={(e) => alCambiar({ ...p, comprobado: e.target.checked })} /> No falta ningún elemento del plano (la IA lo ve al {p.confianza} %)</label>}</div></div>}
       {p.dudas.length > 0 && <div className="mensaje mensaje-aviso"><div><strong>Dudas de la lectura</strong><ul>{p.dudas.map((d, i) => <li key={i}>{d}</li>)}</ul></div></div>}
       <section className="panel panel-cuerpo"><Croquis p={p} /></section>
       <section className="panel">
         <div className="panel-cabecera"><h2>Recinto</h2><span className="tenue">Pasa a la ficha. Si contradice lo que hay, se guardan los dos valores</span></div>
         <div className="panel-cuerpo campos">{(['largo', 'ancho', 'alto'] as const).map((k) => (
-          <Campo key={k} etiqueta={`${k[0].toUpperCase()}${k.slice(1)} (m)`}><Celda v={p.recinto[k]} etiqueta={`${k} del recinto`} alCambiar={(v) => alCambiar({ ...p, recinto: { ...p.recinto, [k]: v } })} /></Campo>))}</div>
+          <Campo key={k} etiqueta={`${k[0].toUpperCase()}${k.slice(1)} (m)`}><Celda v={p.recinto[k]} etiqueta={`${k} del recinto`} alCambiar={(v) => alCambiar({ ...p, recinto: { ...p.recinto, [k]: v } })} /></Campo>))}
+          {hayRecinto && <Comprobar critico c={p.recinto.confianza} hecho={p.recinto.comprobado} que="recinto" alCambiar={(comprobado) => alCambiar({ ...p, recinto: { ...p.recinto, comprobado } })} />}</div>
       </section>
       {p.equipos.length > 0 && <section className="panel">
         <div className="panel-cabecera"><h2>Equipos y obstáculos</h2></div>
         <div className="tabla-marco"><table>
-          <thead><tr><th>Nombre</th><th>Tipo</th><th>X</th><th>Y</th><th>Altura base</th><th>Giro (°)</th><th>Largo</th><th>Ancho</th><th>Alto</th><th /></tr></thead>
+          <thead><tr><th>Nombre</th><th>Confianza</th><th>Tipo</th><th>X</th><th>Y</th><th>Altura base</th><th>Giro (°)</th><th>Largo</th><th>Ancho</th><th>Alto</th><th /></tr></thead>
           <tbody>{p.equipos.map((e, i) => <tr key={i}>
             <td><input aria-label="Nombre" className="celda-texto" value={e.nombre} onChange={(x) => cambiar('equipos', i, { nombre: x.target.value })} /></td>
+            <td><Comprobar critico={critico(e)} c={e.confianza} hecho={e.comprobado} que={e.nombre} alCambiar={(comprobado) => cambiar('equipos', i, { comprobado })} /></td>
             <td><select aria-label="Tipo" value={e.tipo} onChange={(x) => cambiar('equipos', i, { tipo: x.target.value as typeof e.tipo })}>{Object.entries(catalogo.tipos_equipo).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></td>
             {(['x', 'y'] as const).map((k) => <td key={k}><Celda v={e[k]} etiqueta={`${k} de ${e.nombre}`} alCambiar={(v) => v !== null && cambiar('equipos', i, { [k]: v })} /></td>)}
             <td><Celda v={e.z} falta etiqueta={`Altura de ${e.nombre}`} alCambiar={(z) => cambiar('equipos', i, { z })} /></td>
@@ -145,8 +165,9 @@ function Revisar({ id, l, alCambiar, alTerminar }: { id: string; l: Leida; alCam
           {sinAltura > 0 && <form className="en-fila" onSubmit={(e) => { e.preventDefault(); const z = leerNumero(altura); if (z !== null) alCambiar({ ...p, nodos: p.nodos.map((n) => ({ ...n, z: n.z ?? z })) }) }}>
             <input aria-label="Altura para los puntos sin ella (m)" placeholder="Altura (m)" required inputMode="decimal" value={altura} onChange={(e) => setAltura(e.target.value)} /><Boton type="submit">Poner a los que falta</Boton></form>}</div>
         <div className="tabla-marco"><table>
-          <thead><tr><th>Punto</th><th>Tipo</th><th>X</th><th>Y</th><th>Altura</th><th /></tr></thead>
+          <thead><tr><th>Punto</th><th>Confianza</th><th>Tipo</th><th>X</th><th>Y</th><th>Altura</th><th /></tr></thead>
           <tbody>{p.nodos.map((n, i) => <tr key={n.clave}><td className="codigo">{n.clave}</td>
+            <td><Comprobar c={n.confianza} hecho={n.comprobado} que={n.clave} alCambiar={(comprobado) => cambiar('nodos', i, { comprobado })} /></td>
             <td><select aria-label={`Tipo de ${n.clave}`} value={n.tipo} onChange={(x) => cambiar('nodos', i, { tipo: x.target.value as typeof n.tipo })}>{Object.entries(catalogo.tipos_nodo).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></td>
             {(['x', 'y'] as const).map((k) => <td key={k}><Celda v={n[k]} etiqueta={`${k} de ${n.clave}`} alCambiar={(v) => v !== null && cambiar('nodos', i, { [k]: v })} /></td>)}
             <td><Celda v={n.z} falta etiqueta={`Altura de ${n.clave}`} alCambiar={(z) => cambiar('nodos', i, { z })} /></td>
@@ -158,8 +179,9 @@ function Revisar({ id, l, alCambiar, alTerminar }: { id: string; l: Leida; alCam
           {sinDn > 0 && <select className="corto" aria-label="Diámetro para los tubos sin él" value="" onChange={(e) => alCambiar({ ...p, tramos: p.tramos.map((t) => ({ ...t, dn: t.dn ?? Number(e.target.value) })) })}>
             <option value="" disabled>Diámetro para los que falta</option>{Object.keys(catalogo.diametros).map((d) => <option key={d} value={d}>DN{d}</option>)}</select>}</div>
         <div className="tabla-marco"><table>
-          <thead><tr><th>De</th><th>A</th><th>Diámetro</th><th>Material</th><th /></tr></thead>
+          <thead><tr><th>De</th><th>A</th><th>Confianza</th><th>Diámetro</th><th>Material</th><th /></tr></thead>
           <tbody>{p.tramos.map((t, i) => <tr key={`${t.desde}|${t.hasta}|${i}`}><td className="codigo">{t.desde}</td><td className="codigo">{t.hasta}</td>
+            <td><Comprobar c={t.confianza} hecho={t.comprobado} que={`tubo de ${t.desde} a ${t.hasta}`} alCambiar={(comprobado) => cambiar('tramos', i, { comprobado })} /></td>
             <td><select aria-label={`Diámetro de ${t.desde} a ${t.hasta}`} className={t.dn === null ? 'falta' : ''} value={t.dn ?? ''} onChange={(e) => cambiar('tramos', i, { dn: Number(e.target.value) })}>
               <option value="" disabled>Falta</option>{t.dn !== null && !(t.dn in catalogo.diametros) && <option value={t.dn}>DN{t.dn} (no válido)</option>}{Object.keys(catalogo.diametros).map((d) => <option key={d} value={d}>DN{d}</option>)}</select></td>
             <td><input aria-label="Material" className="celda-texto" value={t.material ?? ''} onChange={(e) => cambiar('tramos', i, { material: e.target.value || null })} /></td>
@@ -170,8 +192,9 @@ function Revisar({ id, l, alCambiar, alTerminar }: { id: string; l: Leida; alCam
         {hay && <p>El proyecto ya tiene elementos en el plano. Lo leído se añade, sin quitar nada.</p>}
         <Campo etiqueta="Técnico que lo ha revisado"><input required maxLength={100} value={quien} onChange={(e) => setQuien(e.target.value)} /></Campo>
         {(sinAltura > 0 || sinDn > 0) && <p className="tenue">Falta por completar: {[sinAltura > 0 && `${sinAltura} ${sinAltura === 1 ? 'altura' : 'alturas'}`, sinDn > 0 && `${sinDn} ${sinDn === 1 ? 'diámetro' : 'diámetros'}`].filter(Boolean).join(' y ')}.</p>}
+        {sinComprobar > 0 && <p className="tenue">Queda por comprobar a mano: {sinComprobar}.</p>}
         {aplicar.error && <MensajeError error={aplicar.error} />}
-        <div className="acciones"><Boton type="submit" tono="principal" disabled={sinAltura > 0 || sinDn > 0} ocupado={aplicar.isPending}>Añadir al plano</Boton><Boton onClick={() => setDescartar(true)}>Descartar lectura</Boton></div>
+        <div className="acciones"><Boton type="submit" tono="principal" disabled={sinAltura > 0 || sinDn > 0 || sinComprobar > 0} ocupado={aplicar.isPending}>Añadir al plano</Boton><Boton onClick={() => setDescartar(true)}>Descartar lectura</Boton></div>
       </form>
       {descartar && <Modal titulo="¿Descartar esta lectura?" enviar="Descartar" peligro alCerrar={() => setDescartar(false)} alEnviar={alTerminar}><p>Para recuperarla habría que volver a leer el plano, y eso se paga otra vez.</p></Modal>}
     </div>

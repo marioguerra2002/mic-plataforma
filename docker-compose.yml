@@ -21,6 +21,11 @@ services:
       MIC_CONVERSOR_URL: http://conversor:8080
       MIC_NORMATIVA_DIAS: ${MIC_NORMATIVA_DIAS:-7}
       MIC_CLAVE_IA: ${MIC_CLAVE_IA:-}
+      MIC_IA_LOCAL_MODELO: ${MIC_IA_LOCAL_MODELO:-}
+      MIC_IA_LOCAL_URL: ${MIC_IA_LOCAL_URL:-http://host.docker.internal:11434}
+      MIC_CONFIANZA_MINIMA: ${MIC_CONFIANZA_MINIMA:-80}
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # para llegar a Ollama, que funciona fuera de Docker
     volumes:
       - archivos:/datos/archivos
 

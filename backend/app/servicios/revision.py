@@ -40,8 +40,11 @@ En cada hallazgo:
 - apartado: la clave del apartado donde está la frase.
 - frase: copia literal y continua del apartado, con sus marcas, tan corta como se pueda sin dejar de ser única en él.
 - problema: qué ocurre, en una o dos frases claras en español. En una contradicción, di también con qué otra parte choca.
+- confianza: de 0 a 100, la probabilidad de que un técnico te dé la razón en el problema y acepte la propuesta sin tocarla. Sé sincero: por debajo del umbral se revisa a mano, y eso es mejor que un error.
 - propuesta: el texto que sustituye a la frase. Pon null si hace falta información que no tienes o si corregirlo exige cambiar una cantidad, \
 una norma o un dato.
+
+La confianza general es la probabilidad de que no se te haya escapado ningún problema.
 
 Las marcas {{{{ID}}}} se sustituyen por el dato de la ficha al generar el Word: consérvalas iguales, no añadas ni quites ninguna. No escribas \
 cifras ni normas y no afirmes que la instalación cumple. No inventes motivos técnicos. El programa añade aparte las tablas de datos y la de \
@@ -79,7 +82,18 @@ def _preparar(p: Proyecto, h: HallazgoIA) -> dict | None:
     # Si la frase se repite no se sabe cuál cambiar, así que no se ofrece aplicarla.
     vale = h.propuesta is not None and texto.count(frase) == 1 and _admisible(p, h.apartado, frase, h.propuesta)
     return {"apartado": h.apartado, "tipo": h.tipo, "frase": frase, "problema": h.problema.strip(), "propuesta": h.propuesta.strip() if vale else None,
-            "estado": "pendiente"}
+            "confianza": h.confianza, "estado": "pendiente"}
+
+
+def _motivos(p: Proyecto, h: dict) -> list[str]:
+    """Por qué hay que comprobar a mano este hallazgo. Vacío: basta con aceptarlo o descartarlo."""
+    out = []
+    if ia.poco_segura(h.get("confianza")):
+        out.append("la IA no está segura")
+    fijos = {d.codigo: d for d in p.datos}
+    if any(m.criticidad({"id": i, "criticidad": fijos[i].criticidad if i in fijos else None}, REGLAS) == "critico" for i in RE_MARCA.findall(h["frase"])):
+        out.append("la frase usa un dato crítico")
+    return out
 
 
 def _pregunta(p: Proyecto) -> str:
@@ -92,10 +106,10 @@ def _pregunta(p: Proyecto) -> str:
 
 
 def revisar(s: Session, p: Proyecto) -> None:
-    ia.exigir("La revisión con IA")
+    origen = ia.exigir(ia.para_memoria(), "La revisión con IA")
     if not any(t.strip() for t in p.textos.values()):
         raise m.ErrorMIC("La memoria está vacía. Escribe algún apartado antes de revisarla.")
-    r = ia.preguntar(INSTRUCCIONES, [{"type": "text", "text": _pregunta(p)}], HallazgosIA, "No se ha podido revisar la memoria")
+    r = ia.preguntar(origen, INSTRUCCIONES, [{"type": "text", "text": _pregunta(p)}], HallazgosIA, "No se ha podido revisar la memoria")
     # La respuesta tarda: se compara con los textos de ahora, por si alguien los ha cambiado mientras tanto.
     s.refresh(p, with_for_update=True)
     anterior = p.revision_memoria
@@ -110,11 +124,12 @@ def revisar(s: Session, p: Proyecto) -> None:
     if anterior is None:
         anterior = p.revision_memoria = RevisionMemoria()
     anterior.creada, anterior.textos = dt.datetime.now(dt.timezone.utc), p.textos
+    anterior.confianza, anterior.modelo = r.confianza, ia.nombre(origen)
     anterior.hallazgos = [{**h, "id": n} for n, h in enumerate([*nuevos, *descartados], 1)]
     s.flush()
 
 
-def decidir(s: Session, p: Proyecto, n: int, decision: str) -> None:
+def decidir(s: Session, p: Proyecto, n: int, decision: str, comprobado: bool) -> None:
     r = p.revision_memoria
     h = next((h for h in r.hallazgos if h["id"] == n), None) if r else None
     if h is None:
@@ -123,6 +138,8 @@ def decidir(s: Session, p: Proyecto, n: int, decision: str) -> None:
         texto = p.textos.get(h["apartado"], "")
         if h["estado"] != "pendiente" or h["propuesta"] is None or texto.count(h["frase"]) != 1:
             raise m.ErrorMIC("El texto ha cambiado y la corrección ya no se puede aplicar. Corrígelo a mano o repite la revisión.")
+        if not comprobado and (motivos := _motivos(p, h)):
+            raise m.ErrorMIC(f"Antes de aceptarla hay que comprobarla a mano: {' y '.join(motivos)}.")
         p.textos = {**p.textos, h["apartado"]: texto.replace(h["frase"], h["propuesta"])}
         if r.textos.get(h["apartado"]) == texto:
             r.textos = {**r.textos, h["apartado"]: p.textos[h["apartado"]]}
@@ -137,8 +154,8 @@ def ver(p: Proyecto) -> dict | None:
     r = p.revision_memoria
     if r is None:
         return None
-    return {"creada": r.creada, "al_dia": r.textos == p.textos, "hallazgos": [
-        {**h, "tipo": TIPOS[h["tipo"]], "estado": "cambiado" if h["estado"] == "pendiente" and h["frase"] not in p.textos.get(h["apartado"], "") else h["estado"]}
+    return {"creada": r.creada, "al_dia": r.textos == p.textos, "confianza": r.confianza, "modelo": r.modelo, "poco_segura": ia.poco_segura(r.confianza), "hallazgos": [
+        {**h, "tipo": TIPOS[h["tipo"]], "confianza": h.get("confianza"), "motivos": _motivos(p, h), "estado": "cambiado" if h["estado"] == "pendiente" and h["frase"] not in p.textos.get(h["apartado"], "") else h["estado"]}
         for h in r.hallazgos]}
 
 
@@ -152,8 +169,10 @@ def a_auditoria(p: Proyecto, a) -> None:
     pendientes = [h for h in v["hallazgos"] if h["estado"] == "pendiente"]
     for h in pendientes:
         a.incs.append({"codigo": "revision_ia", "puerta": "G5" if h["tipo"] == TIPOS["ortografia"] else "G4", "criticidad": "leve", "dato": "",
-                       "evidencia": f"Memoria, apartado «{entregables.SECCIONES[h['apartado']]}»: «{h['frase']}»", "discrepancia": f"{h['tipo']}: {h['problema']}",
+                       "evidencia": f"Memoria, apartado «{entregables.SECCIONES[h['apartado']]}»: «{h['frase']}»", "discrepancia": f"{h['tipo']}: {h['problema']}" + (f" Revisión manual: {' y '.join(h['motivos'])}." if h["motivos"] else ""),
                        "consecuencia": CONSECUENCIAS[tipos[h["tipo"]]], "accion": "Aceptar, corregir o descartar en la pantalla Memoria."})
     a.hecho.append(f"Revisión con IA de los textos de la memoria del {v['creada']:%d/%m/%Y}: {len(v['hallazgos'])} hallazgos, {len(pendientes)} sin resolver.")
+    if v["poco_segura"]:
+        a.no_hecho.append("La IA no está segura de haber encontrado todos los problemas de la memoria: conviene releerla entera.")
     if not v["al_dia"]:
         a.no_hecho.append("Los textos de la memoria que han cambiado desde la última revisión con IA.")

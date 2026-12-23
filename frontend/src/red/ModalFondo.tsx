@@ -9,7 +9,9 @@ import { fijarVersion } from './almacen'
 
 /** Elegir o ajustar el plano recibido que se ve debajo del trazado. */
 export function ModalFondo({ id, base, alCerrar }: { id: string; base: PlanoBase | null; alCerrar: () => void }) {
-  return base ? <Ajustar id={id} base={base} alCerrar={alCerrar} /> : <Elegir id={id} alCerrar={alCerrar} />
+  // El fondo que había al abrir: si cambiara a medias, se vería el otro formulario y este no llegaría a cerrarse.
+  const [inicial] = useState(base)
+  return inicial ? <Ajustar id={id} base={inicial} alCerrar={alCerrar} /> : <Elegir id={id} alCerrar={alCerrar} />
 }
 
 const alGuardar = (alCerrar: () => void) => ({ onSuccess: (e: Escena) => { fijarVersion(e.version); alCerrar() } })

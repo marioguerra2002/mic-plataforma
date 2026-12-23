@@ -19,6 +19,13 @@ class Ajustes(BaseSettings):
     normativa_dias: int = Field(7, ge=0, le=365)
     boe_url: str = "https://www.boe.es/datosabiertos/api/legislacion-consolidada"
     modelo_ia: str = "claude-opus-5-6"
+    # Modelo local (Ollama) para revisar la memoria. Sin nombre de modelo, no se usa.
+    ia_local_modelo: str = ""
+    ia_local_url: str = "http://host.docker.internal:11434"
+    ia_local_contexto: int = Field(32_768, ge=8_192)
+    ia_local_piensa: bool = False
+    # Por debajo de esta confianza, lo que propone la IA hay que comprobarlo a mano antes de usarlo.
+    confianza_minima: int = Field(80, ge=0, le=100)
 
 
 ajustes = Ajustes()

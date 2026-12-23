@@ -151,12 +151,12 @@ def test_mediciones(cliente, u, cambios):
 # ---------- lectura de planos con IA ----------
 
 PROPUESTA = {
-    "recinto": {"largo": 9, "ancho": None, "alto": None},
-    "equipos": [{"tipo": "transformador", "nombre": "TRAFO 3", "x": 9, "y": 6, "z": 0, "giro": 0, "largo": 2.2, "ancho": 1.1, "alto": None},
-                {"tipo": "obstaculo", "nombre": "Pilar", "x": 1, "y": 1, "z": 0, "giro": 0, "largo": 0.4, "ancho": 0.4, "alto": None}],
-    "nodos": [{"clave": "a", "tipo": "suministro", "x": 0.5, "y": 0.5, "z": None}, {"clave": "b", "tipo": "boquilla", "x": 3, "y": 0.5, "z": 2.5}],
-    "tramos": [{"desde": "a", "hasta": "b", "dn": None, "material": None}, {"desde": "a", "hasta": "zz", "dn": 50, "material": None}],
-    "dudas": ["No se indican alturas."],
+    "recinto": {"largo": 9, "ancho": None, "alto": None, "confianza": 90},
+    "equipos": [{"tipo": "transformador", "nombre": "TRAFO 3", "x": 9, "y": 6, "z": 0, "giro": 0, "largo": 2.2, "ancho": 1.1, "alto": None, "confianza": 90},
+                {"tipo": "obstaculo", "nombre": "Pilar", "x": 1, "y": 1, "z": 0, "giro": 0, "largo": 0.4, "ancho": 0.4, "alto": None, "confianza": 90}],
+    "nodos": [{"clave": "a", "tipo": "suministro", "x": 0.5, "y": 0.5, "z": None, "confianza": 60}, {"clave": "b", "tipo": "boquilla", "x": 3, "y": 0.5, "z": 2.5, "confianza": 95}],
+    "tramos": [{"desde": "a", "hasta": "b", "dn": None, "material": None, "confianza": 90}, {"desde": "a", "hasta": "zz", "dn": 50, "material": None, "confianza": 90}],
+    "dudas": ["No se indican alturas."], "confianza": 70,
 }
 
 
@@ -165,7 +165,7 @@ def subir_plano(cliente, u):
 
 
 def test_lectura_desactivada_sin_clave(cliente, u):
-    assert cliente.get("/catalogo").json()["ia"] is False
+    assert cliente.get("/catalogo").json()["ia"] == {"planos": None, "memoria": None, "confianza_minima": 80}
     r = cliente.post(f"{u}/lectura", json={"documento_id": subir_plano(cliente, u)})
     assert r.status_code == 422 and "desactivada" in r.json()["detail"]
 
@@ -190,6 +190,11 @@ def test_lectura_revision_y_paso_al_plano(cliente, u, plano_leido):
     r = cliente.post(f"{u}/lectura/aplicar", json=envio)
     assert r.status_code == 422 and "a: falta la altura" in r.json()["detail"] and "falta el diámetro" in r.json()["detail"]
     q["nodos"][0]["z"], q["tramos"][0]["dn"] = 2.5, 50
+    r = cliente.post(f"{u}/lectura/aplicar", json=envio)
+    # Críticos siempre; el resto, solo si la IA dudaba. El pilar, el punto b y el tubo van con confianza de sobra.
+    assert r.status_code == 422 and r.json()["detail"].split("\n- ")[1:] == ["Medidas del recinto.", "TRAFO 3.", "Punto a.", "Que no falte ningún elemento del plano."]
+    for x in (q, q["recinto"], q["equipos"][0], q["nodos"][0]):
+        x["comprobado"] = True
     r = cliente.post(f"{u}/lectura/aplicar", json=envio)
     assert r.status_code == 200, r.text
     ahora = cliente.get(f"{u}/red").json()

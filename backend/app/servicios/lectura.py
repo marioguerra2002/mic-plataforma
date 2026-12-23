@@ -13,7 +13,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from ..esquemas import EquipoE, NodoE, Propuesta, TramoE
+from ..esquemas import EquipoE, NodoE, Propuesta, PropuestaRevisada, TramoE
 from ..modelos import Documento, Proyecto
 from ..motor import mic_core as m
 from . import archivos, fichas, ia, planobase, red
@@ -36,6 +36,7 @@ z, la altura de su base; giro, en grados, contrario a las agujas del reloj. En u
 dirección, derivación o cambio de diámetro.
 - tramos: cada tubo recto entre dos nodos, por sus claves. dn es el diámetro nominal: uno de {", ".join(map(str, red.DIAMETROS))}.
 - dudas: frases cortas en español, sin tecnicismos innecesarios, sobre lo que no se lee bien, se contradice o has tenido que interpretar.
+- confianza, en cada elemento: de 0 a 100, la probabilidad de que un técnico lo dé por bueno sin corregirlo. Baja si has medido sobre el dibujo, si el texto se lee mal o si dudas de qué es. La confianza general es la probabilidad de que no falte ningún elemento.
 
 Coordenadas en metros, con el origen en la esquina interior inferior izquierda del recinto, x hacia la derecha e y hacia arriba. \
 Usa las cotas escritas antes que las distancias medidas sobre el dibujo. Si no hay cotas ni escala, dilo en dudas.
@@ -64,12 +65,12 @@ def _contenido(ruta: Path, unidad: str | None, tmp: Path) -> list[dict]:
 
 
 def leer(d: Documento, unidad: str | None, tmp: Path) -> Propuesta:
-    ia.exigir("La lectura de planos con IA")
+    origen = ia.exigir(ia.para_planos(), "La lectura de planos con IA")
     ruta = archivos.ruta(d)
     if ruta.suffix.lower() not in LEGIBLES:
         raise m.ErrorMIC("Se pueden leer planos en DXF, DWG, PDF, PNG, JPG o WEBP.")
     contenido = _contenido(ruta, unidad, tmp) + [{"type": "text", "text": "Lee este plano y devuelve la propuesta."}]
-    return _sin_sueltos(ia.preguntar(INSTRUCCIONES, contenido, Propuesta, "No se ha podido leer el plano"))
+    return _sin_sueltos(ia.preguntar(origen, INSTRUCCIONES, contenido, Propuesta, "No se ha podido leer el plano"))
 
 
 def _sin_sueltos(p: Propuesta) -> Propuesta:
@@ -94,6 +95,23 @@ def _pendientes(p: Propuesta) -> list[str]:
     if len(claves) != len(p.nodos) or any(t.desde not in claves or t.hasta not in claves for t in p.tramos):
         out.append("Hay tubos o puntos que no encajan entre sí.")
     return out
+
+
+def _sin_comprobar(p: PropuestaRevisada) -> list[str]:
+    """Lo que alguien tiene que comprobar contra el plano: lo que la IA ve poco claro y, siempre, los datos críticos."""
+    out = []
+    if not p.recinto.comprobado and any(v is not None for v in (p.recinto.largo, p.recinto.ancho, p.recinto.alto)):
+        out.append("Medidas del recinto.")
+    out += [f"{e.nombre}." for e in p.equipos if not e.comprobado and (e.tipo != "obstaculo" or ia.poco_segura(e.confianza))]
+    out += [f"Punto {n.clave}." for n in p.nodos if not n.comprobado and ia.poco_segura(n.confianza)]
+    out += [f"Tubo de {t.desde} a {t.hasta}." for t in p.tramos if not t.comprobado and ia.poco_segura(t.confianza)]
+    if not p.comprobado and ia.poco_segura(p.confianza):
+        out.append("Que no falte ningún elemento del plano.")
+    return out
+
+
+def _lista_corta(titulo: str, lineas: list[str]) -> str:
+    return f"{titulo}:\n- " + "\n- ".join(lineas[:15]) + (f"\n- Y {len(lineas) - 15} más." if len(lineas) > 15 else "")
 
 
 def _numerador(etiquetas: list[str]):
@@ -135,7 +153,9 @@ def aplicar(s: Session, p: Proyecto, d: Documento, e) -> None:
     """Añade a la red lo revisado. Si falta una altura o un diámetro, no se guarda nada."""
     q = e.propuesta
     if faltan := _pendientes(q):
-        raise m.ErrorMIC("Falta por completar:\n- " + "\n- ".join(faltan[:15]) + (f"\n- Y {len(faltan) - 15} más." if len(faltan) > 15 else ""))
+        raise m.ErrorMIC(_lista_corta("Falta por completar", faltan))
+    if faltan := _sin_comprobar(q):
+        raise m.ErrorMIC(_lista_corta("Falta comprobar a mano", faltan))
     actual = red.escena(p, fichas.leer(p))
     nodos = [NodoE(**n) for n in actual["nodos"]]
     tramos = [TramoE(**{k: t[k] for k in TramoE.model_fields}) for t in actual["tramos"]]

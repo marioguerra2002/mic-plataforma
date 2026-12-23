@@ -1,14 +1,15 @@
 """Revisión de la memoria con IA, con respuestas simuladas."""
 import json
 
+import httpx
 import pytest
 
 TEXTOS = {"objeto": "Se protejen los transformadores de {{IDE-002}}.\nSon dos equipos.",
           "solucion_adoptada": "Se elige agua pulverizada.\nLa red es de acero.\nLa red es de acero."}
 
 
-def h(apartado, tipo, frase, propuesta, problema="Problema ficticio."):
-    return {"apartado": apartado, "tipo": tipo, "frase": frase, "problema": problema, "propuesta": propuesta}
+def h(apartado, tipo, frase, propuesta, problema="Problema ficticio.", confianza=90):
+    return {"apartado": apartado, "tipo": tipo, "frase": frase, "problema": problema, "propuesta": propuesta, "confianza": confianza}
 
 
 @pytest.fixture
@@ -19,7 +20,7 @@ def u(cliente, ejemplo):
 
 
 def revisar(cliente, u, ia, *hallazgos):
-    ia["texto"] = json.dumps({"hallazgos": hallazgos})
+    ia["texto"] = json.dumps({"hallazgos": hallazgos, "confianza": 85})
     r = cliente.post(f"{u}/memoria/revision")
     assert r.status_code == 200, r.text
     return r.json()
@@ -52,7 +53,9 @@ def test_solo_ofrece_correcciones_seguras(cliente, u, ia):
 def test_aceptar_descartar_y_auditoria(cliente, u, ia):
     revisar(cliente, u, ia, ORTOGRAFIA, h("objeto", "contradiccion", "Son dos equipos.", None, "En otra parte se habla de uno."),
             h("solucion_adoptada", "incompleto", "Se elige agua pulverizada.", None))
-    r = cliente.post(f"{u}/memoria/revision/1", json={"decision": "aceptado"}).json()
+    r = cliente.post(f"{u}/memoria/revision/1", json={"decision": "aceptado"})  # cita el titular, que es un dato crítico
+    assert r.status_code == 422 and "dato crítico" in r.json()["detail"]
+    r = cliente.post(f"{u}/memoria/revision/1", json={"decision": "aceptado", "comprobado": True}).json()
     assert r["textos"]["objeto"].startswith("Se protegen") and r["revision"]["al_dia"] and r["revision"]["hallazgos"][0]["estado"] == "aceptado"
     assert cliente.post(f"{u}/memoria/revision/1", json={"decision": "aceptado"}).status_code == 422
     assert cliente.post(f"{u}/memoria/revision/2", json={"decision": "aceptado"}).status_code == 422
@@ -79,3 +82,56 @@ def test_auditoria_sin_revision_lo_dice(cliente, u):
 def test_memoria_vacia_no_se_envia(cliente, u, ia):
     cliente.put(f"{u}/memoria", json={"textos": {}})
     assert cliente.post(f"{u}/memoria/revision").status_code == 422 and not ia["peticiones"]
+
+
+def test_poca_confianza_pide_revision_manual(cliente, u, ia):
+    dudoso = h("solucion_adoptada", "confuso", "Se elige agua pulverizada.", "El sistema elegido es de agua pulverizada.", confianza=79)
+    ia["texto"] = json.dumps({"hallazgos": [dudoso, h("objeto", "confuso", "Son dos equipos.", "Los equipos son dos.", confianza=80)], "confianza": 40})
+    r = cliente.post(f"{u}/memoria/revision").json()["revision"]
+    assert r["poco_segura"] and r["modelo"] == "claude-opus-5-6" and [x["motivos"] for x in r["hallazgos"]] == [["la IA no está segura"], []]
+    doc = cliente.post(f"{u}/memoria/generar").json()
+    a = cliente.post(f"{u}/auditorias", json={"memoria": doc["id"], "otros": []}).json()
+    assert sum("Revisión manual" in i["discrepancia"] for i in a["incidencias"]) == 1 and any("releerla entera" in x for x in a["no_comprobado"])
+    assert cliente.post(f"{u}/memoria/revision/2", json={"decision": "aceptado"}).status_code == 200
+    assert cliente.post(f"{u}/memoria/revision/1", json={"decision": "aceptado"}).status_code == 422
+    assert cliente.post(f"{u}/memoria/revision/1", json={"decision": "aceptado", "comprobado": True}).status_code == 200
+
+
+@pytest.fixture
+def local(monkeypatch):
+    """Sustituye Ollama por una respuesta fija."""
+    from app.servicios import ia as serv
+    x = {"estado": 200, "cuerpo": {"message": {"content": json.dumps({"hallazgos": [], "confianza": 90})}, "done_reason": "stop"}, "peticiones": []}
+
+    def contestar(q):
+        x["peticiones"].append(json.loads(q.content))
+        if x["estado"] is None:
+            raise httpx.ConnectError("no")
+        return httpx.Response(x["estado"], json=x["cuerpo"])
+    monkeypatch.setattr(serv.ajustes, "ia_local_modelo", "modelo-ficticio")
+    monkeypatch.setattr(serv, "_cliente_local", lambda: httpx.Client(base_url="http://local", transport=httpx.MockTransport(contestar)))
+    return x
+
+
+def test_modelo_local_tiene_preferencia(cliente, u, ia, local):
+    assert cliente.get("/catalogo").json()["ia"] == {"planos": "claude", "memoria": "local", "confianza_minima": 80}
+    r = cliente.post(f"{u}/memoria/revision").json()["revision"]
+    assert r["modelo"] == "modelo-ficticio" and not ia["peticiones"]
+    q = local["peticiones"][0]
+    assert q["options"]["num_ctx"] == 32768 and "hallazgos" in q["format"]["properties"] and "Se protejen" in q["messages"][1]["content"]
+
+
+@pytest.mark.parametrize("cambio, texto", [({"estado": None}, "Ollama está abierto"), ({"estado": 404}, "no está descargado"),
+                                           ({"cuerpo": {"message": {"content": "{"}, "done_reason": "length"}}, "incompleta"),
+                                           ({"cuerpo": {"message": {"content": "{}"}, "done_reason": "stop"}}, "formato")])
+def test_modelo_local_que_falla_se_explica(cliente, u, local, cambio, texto):
+    local.update(cambio)
+    r = cliente.post(f"{u}/memoria/revision")
+    assert r.status_code == 422 and texto in r.json()["detail"], r.text
+
+
+def test_memoria_que_no_cabe_no_se_recorta(cliente, u, local):
+    largo = "Texto largo. " * 1400
+    assert cliente.put(f"{u}/memoria", json={"textos": dict.fromkeys(("objeto", "antecedentes", "bases_diseno", "solucion_adoptada", "resultados_calculo"), largo)}).status_code == 200
+    r = cliente.post(f"{u}/memoria/revision")
+    assert r.status_code == 422 and "demasiado largo" in r.json()["detail"] and not local["peticiones"]
