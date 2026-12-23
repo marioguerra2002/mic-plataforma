@@ -1,0 +1,294 @@
+{
+ "motivo": "Segunda visita y decisiones del técnico",
+ "datos": [
+  {
+   "id": "PCI-003",
+   "valor": 1000,
+   "estado": "VALIDADO",
+   "origen": "Placa T1",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "kVA",
+   "motivo": "Manda la placa; el listado del cliente estaba desactualizado",
+   "decidido_por": "Técnico Ficticio"
+  },
+  {
+   "id": "PCI-001-T2",
+   "valor": "ET-1000",
+   "estado": "VALIDADO",
+   "origen": "Placa T2 tras limpieza",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "motivo": "Placa leída tras limpiarla",
+   "decidido_por": "Técnico Ficticio"
+  },
+  {
+   "id": "PCI-002-T2",
+   "valor": "EjemploTrafo",
+   "estado": "VALIDADO",
+   "origen": "Placa T2 y medición",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18"
+  },
+  {
+   "id": "PCI-003-T2",
+   "valor": 1000,
+   "estado": "VALIDADO",
+   "origen": "Placa T2 y medición",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "kVA"
+  },
+  {
+   "id": "PCI-004-T2",
+   "valor": 20,
+   "estado": "VALIDADO",
+   "origen": "Placa T2 y medición",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "kV"
+  },
+  {
+   "id": "PCI-005-T2",
+   "valor": 400,
+   "estado": "VALIDADO",
+   "origen": "Placa T2 y medición",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "V"
+  },
+  {
+   "id": "PCI-006-T2",
+   "valor": "Aceite mineral",
+   "estado": "VALIDADO",
+   "origen": "Placa T2 y medición",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18"
+  },
+  {
+   "id": "PCI-007-T2",
+   "valor": 780,
+   "estado": "VALIDADO",
+   "origen": "Placa T2 y medición",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "L"
+  },
+  {
+   "id": "PCI-008-T2",
+   "valor": 1900,
+   "estado": "VALIDADO",
+   "origen": "Placa T2 y medición",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "mm"
+  },
+  {
+   "id": "PCI-009-T2",
+   "valor": 1100,
+   "estado": "VALIDADO",
+   "origen": "Placa T2 y medición",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "mm"
+  },
+  {
+   "id": "PCI-010-T2",
+   "valor": 2050,
+   "estado": "VALIDADO",
+   "origen": "Placa T2 y medición",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "mm"
+  },
+  {
+   "id": "IDE-005",
+   "valor": "Técnico Ficticio",
+   "estado": "VALIDADO",
+   "origen": "Decisión del técnico",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18"
+  },
+  {
+   "id": "PCI-030",
+   "valor": 70,
+   "estado": "VALIDADO",
+   "origen": "Plano del depósito",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "m³"
+  },
+  {
+   "id": "GEO-001",
+   "valor": 45,
+   "estado": "VALIDADO",
+   "origen": "Medición",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "m"
+  },
+  {
+   "id": "GEO-008",
+   "valor": 0,
+   "estado": "VALIDADO",
+   "origen": "Plano",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "m"
+  },
+  {
+   "id": "GEO-009",
+   "valor": 3.2,
+   "estado": "VALIDADO",
+   "origen": "Plano",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "m"
+  },
+  {
+   "id": "DIS-001",
+   "valor": "Agua pulverizada (valor ficticio)",
+   "estado": "VALIDADO",
+   "origen": "Decisión del técnico",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18"
+  },
+  {
+   "id": "DIS-002",
+   "valor": "NORMA-EJEMPLO 001",
+   "estado": "VALIDADO",
+   "origen": "Decisión del técnico",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18"
+  },
+  {
+   "id": "DIS-003",
+   "valor": 10,
+   "estado": "HIPÓTESIS AUTORIZADA",
+   "origen": "Decisión del técnico",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "L/min·m²"
+  },
+  {
+   "id": "DIS-004",
+   "valor": 30,
+   "estado": "VALIDADO",
+   "origen": "Decisión del técnico",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "min"
+  },
+  {
+   "id": "DIS-005",
+   "valor": "Boquilla ficticia BX-1",
+   "estado": "VALIDADO",
+   "origen": "Decisión del técnico",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18"
+  },
+  {
+   "id": "DIS-006",
+   "valor": 16,
+   "estado": "VALIDADO",
+   "origen": "Decisión del técnico",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "ud"
+  },
+  {
+   "id": "DIS-007",
+   "valor": 2,
+   "estado": "VALIDADO",
+   "origen": "Decisión del técnico",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "bar"
+  },
+  {
+   "id": "CAL-001",
+   "valor": 1850,
+   "estado": "VALIDADO",
+   "origen": "Resultado inventado para la prueba",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "L/min"
+  },
+  {
+   "id": "CAL-002",
+   "valor": 5.6,
+   "estado": "VALIDADO",
+   "origen": "Resultado inventado para la prueba",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "bar"
+  },
+  {
+   "id": "CAL-003",
+   "valor": 55.5,
+   "estado": "VALIDADO",
+   "origen": "Resultado inventado para la prueba",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18",
+   "unidad": "m³"
+  },
+  {
+   "id": "CAL-004",
+   "valor": "Cálculo ficticio v0",
+   "estado": "VALIDADO",
+   "origen": "Prueba",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18"
+  },
+  {
+   "id": "DOC-001",
+   "valor": "PL-01, revisión A",
+   "estado": "VALIDADO",
+   "origen": "Plano recibido",
+   "validado_por": "Técnico Ficticio",
+   "fecha_validacion": "2026-12-18",
+   "fecha": "2026-12-18"
+  }
+ ],
+ "normativa": [
+  {
+   "id": "NOR-001",
+   "referencia": "NORMA-EJEMPLO 001 (inventada)",
+   "edicion": "2026",
+   "apartado": "1.1",
+   "aplicabilidad": "Aplica",
+   "requisito": "Requisito ficticio",
+   "evidencia": "CAL-001",
+   "verificacion": "Conforme",
+   "responsable": "Técnico Ficticio",
+   "fecha_consulta": "2026-12-18"
+  }
+ ]
+}

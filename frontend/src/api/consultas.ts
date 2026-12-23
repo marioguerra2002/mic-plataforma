@@ -1,0 +1,43 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { avisar } from '../componentes/avisos'
+import { pedir } from './cliente'
+import type { Auditoria, Catalogo, Documento, Escena, Ficha, GeometriaBase, Proyecto, TextosMemoria } from './tipos'
+
+const base = (id: string) => `/proyectos/${id}`
+
+export const useCatalogo = () => useQuery({ queryKey: ['catalogo'], queryFn: () => pedir<Catalogo>('/catalogo'), staleTime: Infinity })
+export const useProyectos = () => useQuery({ queryKey: ['proyectos'], queryFn: () => pedir<Proyecto[]>('/proyectos') })
+export const useProyecto = (id: string) => useQuery({ queryKey: ['proyecto', id], queryFn: () => pedir<Proyecto>(base(id)) })
+export const useFicha = (id: string) => useQuery({ queryKey: ['proyecto', id, 'ficha'], queryFn: () => pedir<Ficha>(`${base(id)}/ficha`) })
+export const useMemoria = (id: string) => useQuery({ queryKey: ['proyecto', id, 'memoria'], queryFn: () => pedir<TextosMemoria>(`${base(id)}/memoria`) })
+export const useAuditorias = (id: string) => useQuery({ queryKey: ['proyecto', id, 'auditorias'], queryFn: () => pedir<Auditoria[]>(`${base(id)}/auditorias`) })
+export const useDocumentos = (id: string) => useQuery({ queryKey: ['proyecto', id, 'documentos'], queryFn: () => pedir<Documento[]>(`${base(id)}/documentos`) })
+export const useEscena = (id: string) => useQuery({ queryKey: ['proyecto', id, 'red'], queryFn: () => pedir<Escena>(`${base(id)}/red`) })
+export const useGeometriaBase = (id: string, documento: string | undefined) =>
+  useQuery({
+    queryKey: ['plano-base', id, documento],
+    queryFn: () => pedir<GeometriaBase>(`${base(id)}/plano-base`),
+    enabled: Boolean(documento),
+    staleTime: Infinity,
+  })
+
+/**
+ * Una acción que cambia datos. Al terminar se vuelven a pedir los datos del proyecto (o la lista completa, sin proyecto).
+ * El error se queda en `error`: lo muestra el modal que la ha lanzado.
+ */
+export function useAccion<E, S = unknown>(accion: (e: E) => Promise<S>, opciones: { proyecto?: string; hecho?: string; fallo?: 'aviso' } = {}) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: accion,
+    onSuccess: async () => {
+      if (opciones.hecho) avisar(opciones.hecho)
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['proyectos'] }),
+        opciones.proyecto ? qc.invalidateQueries({ queryKey: ['proyecto', opciones.proyecto] }) : undefined,
+      ])
+    },
+    onError: (e) => {
+      if (opciones.fallo === 'aviso') avisar(e.message, 'error')
+    },
+  })
+}

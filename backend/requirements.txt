@@ -1,0 +1,14 @@
+alembic==1.20.1
+cadquery-ocp-novtk==8.0.1.1.0
+ezdxf==1.4.5
+fastapi==0.168.4
+httpx==0.29.0
+openpyxl==3.1.5
+psycopg[binary]==3.3.11
+pydantic-settings==2.16.4
+pypdf==7.4.2
+python-docx==1.2.0
+python-multipart==0.0.37
+reportlab==5.2.0
+SQLAlchemy==2.1.10
+uvicorn==0.58.0

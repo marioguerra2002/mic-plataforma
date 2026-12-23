@@ -1,0 +1,46 @@
+name: mic-plataforma
+
+services:
+  web: # Páginas y puerta de entrada: lo único que se ve desde fuera de Docker
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      # Solo desde este ordenador, porque todavía no hay usuarios ni contraseñas.
+      - "${MIC_DIRECCION:-127.0.0.1}:${MIC_PUERTO:-8080}:8080"
+
+  api: # Datos, reglas, documentos, planos y 3D
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      bd: { condition: service_healthy }
+      conversor: { condition: service_healthy }
+    environment:
+      MIC_BASE_DATOS: postgresql+psycopg://mic:${MIC_CLAVE_BD:?Falta MIC_CLAVE_BD. Copia .env.ejemplo como .env}@bd:5432/mic
+      MIC_CONVERSOR_URL: http://conversor:8080
+    volumes:
+      - archivos:/datos/archivos
+
+  conversor: # DWG a DXF y DXF a DWG
+    build: ./conversor
+    restart: unless-stopped
+
+  bd:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mic
+      POSTGRES_DB: mic
+      POSTGRES_PASSWORD: ${MIC_CLAVE_BD:?Falta MIC_CLAVE_BD. Copia .env.ejemplo como .env}
+    volumes:
+      - bd:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mic -d mic"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  bd:
+  archivos:

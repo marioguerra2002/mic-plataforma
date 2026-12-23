@@ -1,0 +1,153 @@
+export type Valor = string | number | null
+
+export interface Campo {
+  id: string
+  grupo: string
+  parametro: string
+  unidad: string
+  tipo: 'texto' | 'numero' | 'fecha'
+  criticidad: 'critico' | 'obligatorio' | 'opcional'
+  como_obtener: string
+  repetible?: boolean
+}
+
+export interface Catalogo {
+  version: string
+  provisional: string
+  empresa: string
+  etapas: string[]
+  estados: Record<string, string>
+  estados_con_responsable: string[]
+  campos: Campo[]
+  conversiones: Record<string, string[]>
+  secciones_memoria: Record<string, string>
+  diametros: Record<string, number>
+  tipos_nodo: Record<TipoNodo, string>
+  tipos_equipo: Record<TipoEquipo, string>
+  escalas: number[]
+  tipos_documento: string[]
+  tipos_auditables: string[]
+  extensiones: string[]
+}
+
+export interface Proyecto {
+  id: string
+  codigo: string
+  nombre: string
+  etapa: number
+  creado: string
+  actualizado: string
+  titular: Valor
+  ficha_revision: string
+  ficha_estado: string
+  criticas: number
+  avisos: number
+  completos: number
+  total: number
+}
+
+export interface Dato {
+  id: string
+  grupo: string
+  parametro: string
+  valor: Valor
+  unidad: string | null
+  criticidad: Campo['criticidad']
+  estado: string
+  fuente: string | null
+  origen: string | null
+  fecha: string | null
+  validado_por: string | null
+  fecha_validacion: string | null
+  observaciones: string | null
+}
+
+export interface Incidencia {
+  id?: string
+  codigo: string
+  puerta: string
+  dato: string
+  evidencia: string
+  discrepancia: string
+  consecuencia: string
+  accion: string
+  criticidad: 'critico' | 'leve'
+}
+
+export interface Fuente { id: string; documento: string | null; tipo: string | null; revision: string | null; fecha: string | null; archivo: string | null }
+export interface Discrepancia {
+  id: string; dato: string; valor_a: Valor; fuente_a: string | null; valor_b: Valor; fuente_b: string | null
+  estado: string; resolucion: string | null; decidido_por: string | null
+}
+export interface Norma {
+  id: string; referencia: string | null; edicion: string | null; apartado: string | null; aplicabilidad: string | null; requisito: string | null
+  evidencia: string | null; verificacion: string | null; responsable: string | null; fecha_consulta: string | null
+}
+export interface Cambio { revision: string; fecha: string | null; dato: string | null; antes: string | null; despues: string | null; motivo: string | null; decidido_por: string | null }
+
+export interface Ficha {
+  revision: string
+  cerrada: boolean
+  estado: string
+  aprobado_por: string | null
+  fecha_aprobacion: string | null
+  datos: Dato[]
+  fuentes: Fuente[]
+  discrepancias: Discrepancia[]
+  normativa: Norma[]
+  cambios: Cambio[]
+  incidencias: Incidencia[]
+}
+
+export interface Entrada {
+  motivo?: string
+  datos?: Record<string, unknown>[]
+  fuentes?: Record<string, unknown>[]
+  normativa?: Record<string, unknown>[]
+}
+
+export interface Documento {
+  id: string
+  tipo: string
+  nombre: string
+  revision: number | null
+  carpeta: string
+  generado: boolean
+  tamano: number
+  situacion: string | null
+  creado: string
+  desactualizado: boolean
+  visible: boolean
+}
+
+export interface TextosMemoria { textos: Record<string, string>; avisos: string[] }
+
+export interface Auditoria {
+  id: string
+  documento_id: string | null
+  revision: number
+  ficha_revision: number
+  veredicto: string
+  puertas: Record<string, 'NO SUPERADA' | 'CON AVISOS' | 'INCOMPLETA' | 'SIN FALLOS'>
+  incidencias: Incidencia[]
+  comprobado: string[]
+  no_comprobado: string[]
+  creado: string
+}
+
+export type TipoNodo = 'union' | 'boquilla' | 'valvula' | 'suministro'
+export type TipoEquipo = 'transformador' | 'bomba' | 'deposito'
+export interface Medidas { largo: number | null; ancho: number | null; alto: number | null }
+export interface Nodo { id: string; etiqueta: string; tipo: TipoNodo; x: number; y: number; z: number; giro: number; inclinacion: number }
+export interface Tramo { id: string; etiqueta: string; desde: string; hasta: string; dn: number; material: string | null }
+export interface Equipo extends Medidas { id: string; etiqueta: string; tipo: TipoEquipo; referencia: string | null; x: number; y: number; z: number; giro: number }
+export interface Red { nodos: Nodo[]; tramos: Tramo[]; equipos: Equipo[] }
+export interface PlanoBase { documento_id: string; dx: number; dy: number; escala: number; visible: boolean; ancho: number; alto: number }
+export interface Escena extends Red {
+  version: number
+  recinto: Medidas
+  transformadores: Record<string, Medidas>
+  faltan: { dato: string; texto: string }[]
+  base: PlanoBase | null
+}
+export interface GeometriaBase { polilineas: [number, number][][]; textos: { x: number; y: number; s: string; h: number; g: number }[]; ancho: number; alto: number }

@@ -1,0 +1,169 @@
+"""Puente entre la base de datos y el motor de la ficha maestra.
+
+El motor trabaja con un diccionario (el mismo que obtiene al leer el Excel). Aquí se construye desde las tablas,
+se le aplican los cambios con el motor y se vuelve a guardar.
+"""
+import datetime as dt
+import shutil
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from ..modelos import Cambio, Dato, Discrepancia, Documento, Fuente, Norma, Proyecto
+from ..motor import REGLAS, ficha as motor
+from ..motor import mic_core as m
+from . import archivos
+
+CAMPOS_DATO = [c for c in m.CLAVES if c != "id"]
+# Nombre de columna en el motor -> atributo en la base de datos
+TABLAS = {
+    "fuentes": (Fuente, {"ID": "codigo", "Documento": "documento", "Tipo": "tipo", "Revisión": "revision", "Fecha": "fecha", "Archivo": "archivo"}),
+    "discrepancias": (Discrepancia, {"ID": "codigo", "Dato": "dato", "Valor A": "valor_a", "Fuente A": "fuente_a", "Valor B": "valor_b",
+                                     "Fuente B": "fuente_b", "Estado": "estado", "Resolución": "resolucion", "Decidido por": "decidido_por"}),
+    "normativa": (Norma, {"ID": "codigo", "Referencia": "referencia", "Edición": "edicion", "Apartado": "apartado", "Aplicabilidad": "aplicabilidad",
+                          "Requisito": "requisito", "Evidencia": "evidencia", "Verificación": "verificacion", "Responsable": "responsable",
+                          "Fecha consulta": "fecha_consulta"}),
+    "cambios": (Cambio, {"Revisión": "revision", "Fecha": "fecha", "Dato": "dato", "Antes": "antes", "Después": "despues", "Motivo": "motivo",
+                         "Decidido por": "decidido_por"}),
+}
+FECHAS = {"fecha", "fecha_validacion", "fecha_consulta"}
+VALORES = {"valor", "valor_a", "valor_b"}
+
+
+def rev(n: int) -> str:
+    return f"R{n:02d}"
+
+
+def _a_bd(campo, v):
+    if m.vacio(v):
+        return None
+    if campo in FECHAS:
+        iso = m.fecha_iso(v)
+        return dt.date.fromisoformat(iso) if iso else None
+    if isinstance(v, (dt.datetime, dt.date)):
+        return m.fecha_iso(v)
+    return v if campo in VALORES else str(v)
+
+
+def _de_bd(v):
+    return v.isoformat() if isinstance(v, dt.date) else v
+
+
+def leer(p: Proyecto) -> dict:
+    f = {"codigo": p.codigo, "revision": rev(p.ficha_revision), "estado": p.ficha_estado, "aprobado_por": p.aprobado_por or "",
+         "fecha_aprobacion": _de_bd(p.fecha_aprobacion), "version_reglas": p.version_reglas, "duplicados": [],
+         "datos": {d.codigo: {"id": d.codigo, **{c: _de_bd(getattr(d, c)) for c in CAMPOS_DATO}} for d in p.datos}}
+    for nombre, (_, cols) in TABLAS.items():
+        f[nombre] = [{c: _de_bd(getattr(x, a)) for c, a in cols.items()} for x in getattr(p, nombre)]
+    return f
+
+
+def escribir(p: Proyecto, f: dict) -> None:
+    actuales = {d.codigo: d for d in p.datos}
+    for i, d in f["datos"].items():
+        o = actuales.get(i)
+        if o is None:
+            p.datos.append(o := Dato(codigo=i))
+        for c in CAMPOS_DATO:
+            setattr(o, c, _a_bd(c, d.get(c)))
+    for nombre, (clase, cols) in TABLAS.items():
+        filas = getattr(p, nombre)
+        # Los cambios solo se añaden al final; el resto se identifica por su código.
+        existentes = dict(enumerate(filas)) if clase is Cambio else {x.codigo: x for x in filas}
+        for k, x in enumerate(list(f[nombre])):
+            clave = k if clase is Cambio else x["ID"]
+            if clase is Cambio and clave in existentes:
+                continue
+            o = existentes.get(clave)
+            if o is None:
+                filas.append(o := clase())
+            for c, a in cols.items():
+                setattr(o, a, _a_bd(a, x.get(c)))
+    p.actualizado = dt.datetime.now(dt.timezone.utc)
+
+
+def nuevo_proyecto(s: Session, codigo: str, nombre: str) -> Proyecto:
+    if not m.RE_CODIGO.fullmatch(codigo):
+        raise m.ErrorMIC(f"El código debe tener la forma MIC-26-001 y es «{codigo}».")
+    p = Proyecto(codigo=codigo, nombre=nombre, version_reglas=REGLAS["version"], textos={}, ficha_revision=1, red_version=0,
+                 ficha_cerrada=False, ficha_estado="EN ELABORACIÓN")
+    f = motor.ficha_vacia(REGLAS, codigo)
+    motor.aplicar(f, {"codigo": codigo}, REGLAS, "R01", dt.date.today().isoformat())
+    escribir(p, f)
+    s.add(p)
+    s.flush()
+    return p
+
+
+def importar_excel(s: Session, excel: Path, nombre: str | None) -> Proyecto:
+    """Crea un proyecto a partir de una ficha maestra hecha con la skill. El Excel queda guardado como esa revisión."""
+    f = m.leer_ficha(excel)
+    if not m.RE_CODIGO.fullmatch(f["codigo"]) or not m.RE_REVISION.match(f["revision"]) or f["revision"] == "R00":
+        raise m.ErrorMIC("La ficha no tiene un código MIC o una revisión válidos.")
+    if f["duplicados"]:
+        raise m.ErrorMIC(f"La ficha tiene identificadores repetidos: {', '.join(f['duplicados'])}. Corregirla antes de importarla.")
+    for d in f["datos"].values():
+        if d["estado"] not in REGLAS["estados"]:
+            raise m.ErrorMIC(f"{d['id']}: el estado «{d['estado']}» no está admitido.")
+    fecha = m.fecha_iso(f["fecha_aprobacion"])
+    aprobada = f["estado"] in ("APROBADO", "EMITIDO") and bool(f["aprobado_por"]) and bool(fecha)
+    p = Proyecto(codigo=f["codigo"], nombre=nombre or str(f["datos"].get("IDE-002", {}).get("valor") or f["codigo"]),
+                 version_reglas=f["version_reglas"] or REGLAS["version"], textos={}, ficha_revision=int(f["revision"][1:]), red_version=0,
+                 ficha_cerrada=True, ficha_estado=f["estado"] if aprobada else "EN ELABORACIÓN",
+                 aprobado_por=f["aprobado_por"] if aprobada else None, fecha_aprobacion=dt.date.fromisoformat(fecha) if aprobada else None)
+    escribir(p, f)
+    s.add(p)
+    s.flush()
+    archivos.guardar(s, p, excel, "FichaMaestra", nombre=f"{p.codigo}_FichaMaestra_{f['revision']}.xlsx", generado=True,
+                     revision=p.ficha_revision, huella=m.huella(leer(p)), situacion=p.ficha_estado)
+    return p
+
+
+def aplicar_cambios(p: Proyecto, entrada: dict) -> None:
+    """Aplica datos, fuentes o normativa con las reglas del motor. Un cambio posterior a una revisión cerrada abre la siguiente."""
+    f = leer(p)
+    abrir = p.ficha_cerrada
+    n = p.ficha_revision + abrir
+    motor.aplicar(f, entrada, REGLAS, rev(n), dt.date.today().isoformat(), creacion=False)
+    escribir(p, f)
+    p.ficha_revision, p.ficha_cerrada, p.ficha_estado = n, False, "EN ELABORACIÓN"
+    p.aprobado_por = p.fecha_aprobacion = None
+
+
+def cerrar_revision(s: Session, p: Proyecto) -> Documento:
+    """Guarda el Excel de la revisión en curso."""
+    if p.ficha_cerrada:
+        raise m.ErrorMIC(f"La revisión {rev(p.ficha_revision)} ya está guardada y no hay cambios desde entonces.")
+    f = leer(p)
+    tmp = archivos.carpeta_temporal(p)
+    try:
+        ruta = tmp / f"{p.codigo}_FichaMaestra_{f['revision']}.xlsx"
+        motor.escribir(f, REGLAS, ruta, m.validar(f, REGLAS))
+        d = archivos.guardar(s, p, ruta, "FichaMaestra", generado=True, revision=p.ficha_revision, huella=m.huella(f), situacion=p.ficha_estado)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    p.ficha_cerrada = True
+    return d
+
+
+def aprobar(s: Session, p: Proyecto, nombre: str, fecha: dt.date) -> Documento:
+    f = leer(p)
+    criticas = m.criticas(m.validar(f, REGLAS))
+    if criticas:
+        raise m.ErrorMIC(f"No se puede aprobar: quedan {len(criticas)} fallos críticos en la ficha.")
+    if p.ficha_estado == "APROBADO":
+        raise m.ErrorMIC("La ficha ya está aprobada.")
+    if p.ficha_cerrada:  # el Excel sin aprobar ya existe y no se sobrescribe
+        p.ficha_revision, p.ficha_cerrada = p.ficha_revision + 1, False
+    p.ficha_estado, p.aprobado_por, p.fecha_aprobacion = "APROBADO", nombre, fecha
+    return cerrar_revision(s, p)
+
+
+def situacion(p: Proyecto) -> tuple[dict, list[dict]]:
+    """Ficha y todas sus incidencias, incluida la falta de aprobación."""
+    f = leer(p)
+    return f, m.validar(f, REGLAS) + m.bloqueos_ficha(f, REGLAS)
+
+
+def es_borrador(incidencias: list[dict]) -> bool:
+    return bool(m.criticas(incidencias))

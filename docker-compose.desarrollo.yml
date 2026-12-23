@@ -1,0 +1,7 @@
+# Publica la base de datos y el conversor en este ordenador, para programar fuera de Docker:
+#   docker compose -f docker-compose.yml -f docker-compose.desarrollo.yml up -d bd conversor
+services:
+  bd:
+    ports: ["127.0.0.1:5432:5432"]
+  conversor:
+    ports: ["127.0.0.1:8085:8080"]

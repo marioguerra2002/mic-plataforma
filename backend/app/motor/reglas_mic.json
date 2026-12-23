@@ -1,0 +1,173 @@
+{
+ "version": "0.1",
+ "provisional": "Estados, criticidades y severidades pendientes de confirmar por el ingeniero.",
+ "especialidad": "PCI en transformadores",
+ "empresa": "MARTÍN INGENIEROS CANARIOS, S.L.P.U.",
+ "estados": {
+  "MEDIDO": "Tomado en visita con un instrumento.",
+  "DOCUMENTADO": "Leído en una placa, ficha técnica, plano u otro documento.",
+  "HIPÓTESIS AUTORIZADA": "Supuesto aceptado expresamente por el técnico. No equivale a una medición.",
+  "POR VALIDAR": "Hay un valor, pero el técnico aún debe confirmarlo.",
+  "PENDIENTE": "Falta el dato.",
+  "BLOQUEADO": "No se puede obtener hasta resolver otros datos (por ejemplo, un cálculo).",
+  "VALIDADO": "Revisado y confirmado por el técnico."
+ },
+ "estados_utilizables": [
+  "MEDIDO",
+  "DOCUMENTADO",
+  "HIPÓTESIS AUTORIZADA",
+  "VALIDADO"
+ ],
+ "estados_con_responsable": [
+  "HIPÓTESIS AUTORIZADA",
+  "VALIDADO"
+ ],
+ "estados_documento": [
+  "EN ELABORACIÓN",
+  "EN REVISIÓN",
+  "APROBADO",
+  "EMITIDO"
+ ],
+ "severidades": {
+  "dato_critico_pendiente": "critico",
+  "dato_obligatorio_pendiente": "leve",
+  "dato_critico_por_validar": "critico",
+  "dato_por_validar": "leve",
+  "dato_critico_defectuoso": "critico",
+  "dato_defectuoso": "leve",
+  "id_duplicado": "critico",
+  "id_fuera_de_catalogo": "leve",
+  "fecha_ausente": "leve",
+  "fuente_desconocida": "leve",
+  "discrepancia_abierta_critica": "critico",
+  "discrepancia_abierta": "leve",
+  "numero_transformadores": "critico",
+  "superficie_incoherente": "leve",
+  "normativa_vacia": "critico",
+  "normativa_sin_verificar": "critico",
+  "calculo_sin_validar": "critico",
+  "calculo_sin_motor": "critico",
+  "bomba_insuficiente": "critico",
+  "deposito_insuficiente": "critico",
+  "agua_incoherente": "leve",
+  "ficha_sin_aprobar": "critico",
+  "documento_desactualizado": "critico",
+  "valor_distinto": "critico",
+  "cifra_sin_respaldo": "critico",
+  "cifra_a_comprobar": "leve",
+  "identificacion_ausente": "critico",
+  "otro_expediente": "critico",
+  "marca_pendiente": "critico",
+  "conclusion_sin_evidencia": "critico",
+  "norma_sin_respaldo": "critico",
+  "formato": "leve",
+  "nombre_archivo": "leve"
+ },
+ "tolerancias": {
+  "superficie_pct": 5,
+  "agua_pct": 5
+ },
+ "conversiones": {
+  "L/min": {
+   "m³/h": 16.6666666667,
+   "L/s": 60,
+   "l/min": 1,
+   "lpm": 1
+  },
+  "bar": {
+   "kPa": 0.01,
+   "MPa": 10,
+   "mca": 0.0980665,
+   "kg/cm²": 0.980665
+  },
+  "m": {
+   "mm": 0.001,
+   "cm": 0.01
+  },
+  "m³": {
+   "L": 0.001,
+   "l": 0.001
+  },
+  "L": {
+   "m³": 1000,
+   "l": 1
+  },
+  "kVA": {
+   "MVA": 1000
+  },
+  "kV": {
+   "V": 0.001
+  },
+  "min": {
+   "h": 60
+  },
+  "m²": {
+   "m2": 1
+  },
+  "L/min·m²": {
+   "mm/min": 1
+  }
+ },
+ "patrones_normas": "\\b(?:UNE(?:-EN|-CEN)?|NFPA|RIPCI|RSCIEI|REBT|CEPREVEN|ISO|CTE|DB[ -]SI|ITC(?:-[A-Z]+)?|Real Decreto|R\\.?D\\.?|Ley|Reglamento|Decreto|Orden)\\b[\\s\\-/]*[\\dA-Z][\\w./:\\-]*|\\b(?:RIPCI|RSCIEI|REBT|CTE|NFPA|UNE|CEPREVEN)\\b",
+ "frases_prohibidas": [
+  "cumpl\\w*\\s+(?:con\\s+)?(?:\\w+\\s+){0,3}(?:normativas?|normas?|reglament\\w*|legislación|requisitos|exigencias)",
+  "conforme\\s+(?:a|con)\\s+(?:la\\s+)?(?:normativa|reglament\\w+|legislación)",
+  "(?:queda|está)\\s+(?:garantizad|certificad|acreditad)\\w+",
+  "se\\s+garantiza"
+ ],
+ "catalogo":[
+  {"id": "IDE-001", "grupo": "IDENTIFICACION", "parametro": "Código MIC", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Lo asigna el despacho al abrir el expediente (MIC-26-XXX)."},
+  {"id": "IDE-002", "grupo": "IDENTIFICACION", "parametro": "Titular", "unidad": "", "tipo": "texto", "criticidad": "critico", "como_obtener": "Presupuesto aceptado o escritura: nombre o razón social completa."},
+  {"id": "IDE-003", "grupo": "IDENTIFICACION", "parametro": "Emplazamiento", "unidad": "", "tipo": "texto", "criticidad": "critico", "como_obtener": "Dirección completa: calle, municipio y provincia o isla."},
+  {"id": "IDE-004", "grupo": "IDENTIFICACION", "parametro": "Actividad", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Presupuesto o licencia: a qué se dedica la instalación."},
+  {"id": "IDE-005", "grupo": "IDENTIFICACION", "parametro": "Técnico responsable", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Ingeniero que dirige y firma el proyecto."},
+  {"id": "IDE-006", "grupo": "IDENTIFICACION", "parametro": "Alcance", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Presupuesto aceptado: qué incluye el encargo."},
+  {"id": "IDE-007", "grupo": "IDENTIFICACION", "parametro": "Exclusiones", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Presupuesto aceptado: qué queda expresamente fuera."},
+  {"id": "IDE-008", "grupo": "IDENTIFICACION", "parametro": "Fecha del encargo", "unidad": "", "tipo": "fecha", "criticidad": "obligatorio", "como_obtener": "Fecha de aceptación del presupuesto."},
+  {"id": "GEO-001", "grupo": "GEOMETRIA", "parametro": "Longitud de acometida", "unidad": "m", "tipo": "numero", "criticidad": "obligatorio", "como_obtener": "Medición en visita: longitud de la tubería desde el suministro de agua hasta la instalación."},
+  {"id": "GEO-002", "grupo": "GEOMETRIA", "parametro": "Superficie del recinto", "unidad": "m²", "tipo": "numero", "criticidad": "critico", "como_obtener": "Plano acotado o medición en visita."},
+  {"id": "GEO-003", "grupo": "GEOMETRIA", "parametro": "Largo del recinto", "unidad": "m", "tipo": "numero", "criticidad": "critico", "como_obtener": "Medición en visita o plano acotado."},
+  {"id": "GEO-004", "grupo": "GEOMETRIA", "parametro": "Ancho del recinto", "unidad": "m", "tipo": "numero", "criticidad": "critico", "como_obtener": "Medición en visita o plano acotado."},
+  {"id": "GEO-005", "grupo": "GEOMETRIA", "parametro": "Altura libre del recinto", "unidad": "m", "tipo": "numero", "criticidad": "critico", "como_obtener": "Medición en visita. Si es a la intemperie, indicarlo en observaciones y que el técnico decida."},
+  {"id": "GEO-006", "grupo": "GEOMETRIA", "parametro": "Distancia entre transformadores", "unidad": "m", "tipo": "numero", "criticidad": "opcional", "como_obtener": "Medición en visita, si hay más de uno."},
+  {"id": "GEO-007", "grupo": "GEOMETRIA", "parametro": "Distancia a edificios o cerramientos", "unidad": "m", "tipo": "numero", "criticidad": "obligatorio", "como_obtener": "Medición en visita al elemento más cercano."},
+  {"id": "GEO-008", "grupo": "GEOMETRIA", "parametro": "Cota de la bomba", "unidad": "m", "tipo": "numero", "criticidad": "obligatorio", "como_obtener": "Altura de la bomba respecto a la referencia del plano."},
+  {"id": "GEO-009", "grupo": "GEOMETRIA", "parametro": "Cota del punto de descarga más alto", "unidad": "m", "tipo": "numero", "criticidad": "obligatorio", "como_obtener": "Altura de la boquilla más alta respecto a la misma referencia."},
+  {"id": "PCI-001", "grupo": "TRANSFORMADORES", "parametro": "Modelo del transformador", "unidad": "", "tipo": "texto", "criticidad": "critico", "como_obtener": "Placa de características o ficha técnica.", "repetible": true},
+  {"id": "PCI-002", "grupo": "TRANSFORMADORES", "parametro": "Fabricante del transformador", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Placa de características.", "repetible": true},
+  {"id": "PCI-003", "grupo": "TRANSFORMADORES", "parametro": "Potencia nominal", "unidad": "kVA", "tipo": "numero", "criticidad": "critico", "como_obtener": "Placa de características.", "repetible": true},
+  {"id": "PCI-004", "grupo": "TRANSFORMADORES", "parametro": "Tensión primaria", "unidad": "kV", "tipo": "numero", "criticidad": "obligatorio", "como_obtener": "Placa de características.", "repetible": true},
+  {"id": "PCI-005", "grupo": "TRANSFORMADORES", "parametro": "Tensión secundaria", "unidad": "kV", "tipo": "numero", "criticidad": "obligatorio", "como_obtener": "Placa de características.", "repetible": true},
+  {"id": "PCI-006", "grupo": "TRANSFORMADORES", "parametro": "Tipo de dieléctrico (líquido aislante)", "unidad": "", "tipo": "texto", "criticidad": "critico", "como_obtener": "Placa o ficha técnica: aceite mineral, éster, seco, etc.", "repetible": true},
+  {"id": "PCI-007", "grupo": "TRANSFORMADORES", "parametro": "Volumen de dieléctrico", "unidad": "L", "tipo": "numero", "criticidad": "critico", "como_obtener": "Placa o ficha técnica. Si solo consta la masa en kg, no convertir: pedir el volumen o la densidad.", "repetible": true},
+  {"id": "PCI-008", "grupo": "TRANSFORMADORES", "parametro": "Largo del transformador", "unidad": "m", "tipo": "numero", "criticidad": "critico", "como_obtener": "Ficha técnica o medición en visita.", "repetible": true},
+  {"id": "PCI-009", "grupo": "TRANSFORMADORES", "parametro": "Ancho del transformador", "unidad": "m", "tipo": "numero", "criticidad": "critico", "como_obtener": "Ficha técnica o medición en visita.", "repetible": true},
+  {"id": "PCI-010", "grupo": "TRANSFORMADORES", "parametro": "Alto del transformador", "unidad": "m", "tipo": "numero", "criticidad": "critico", "como_obtener": "Ficha técnica o medición en visita.", "repetible": true},
+  {"id": "PCI-011", "grupo": "TRANSFORMADORES", "parametro": "Número de serie", "unidad": "", "tipo": "texto", "criticidad": "opcional", "como_obtener": "Placa de características.", "repetible": true},
+  {"id": "PCI-012", "grupo": "TRANSFORMADORES", "parametro": "Año de fabricación", "unidad": "", "tipo": "texto", "criticidad": "opcional", "como_obtener": "Placa de características.", "repetible": true},
+  {"id": "PCI-013", "grupo": "EXISTENTE", "parametro": "Número de transformadores a proteger", "unidad": "ud", "tipo": "numero", "criticidad": "critico", "como_obtener": "Visita y alcance del presupuesto."},
+  {"id": "PCI-014", "grupo": "EXISTENTE", "parametro": "Instalación contra incendios existente", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Visita: describir lo que hay, o indicar que no hay."},
+  {"id": "PCI-020", "grupo": "BOMBEO", "parametro": "Modelo de la bomba", "unidad": "", "tipo": "texto", "criticidad": "critico", "como_obtener": "Placa o ficha técnica."},
+  {"id": "PCI-021", "grupo": "BOMBEO", "parametro": "Caudal nominal de la bomba", "unidad": "L/min", "tipo": "numero", "criticidad": "critico", "como_obtener": "Placa o curva del fabricante."},
+  {"id": "PCI-022", "grupo": "BOMBEO", "parametro": "Presión nominal de la bomba", "unidad": "bar", "tipo": "numero", "criticidad": "critico", "como_obtener": "Placa o curva del fabricante, en el caudal nominal."},
+  {"id": "PCI-023", "grupo": "BOMBEO", "parametro": "Fabricante de la bomba", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Placa."},
+  {"id": "PCI-024", "grupo": "BOMBEO", "parametro": "Accionamiento de la bomba", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Visita o ficha: eléctrica, diésel, etc."},
+  {"id": "PCI-030", "grupo": "BOMBEO", "parametro": "Volumen útil del depósito de agua", "unidad": "m³", "tipo": "numero", "criticidad": "critico", "como_obtener": "Plano o ficha del depósito. El útil es el aprovechable, no el total."},
+  {"id": "PCI-031", "grupo": "BOMBEO", "parametro": "Ubicación del depósito", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Visita o plano."},
+  {"id": "DIS-001", "grupo": "DISENO", "parametro": "Sistema de extinción propuesto", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Decisión del técnico."},
+  {"id": "DIS-002", "grupo": "DISENO", "parametro": "Criterio o norma de dimensionado", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Decisión del técnico; debe constar en la hoja Normativa."},
+  {"id": "DIS-003", "grupo": "DISENO", "parametro": "Densidad de aplicación", "unidad": "L/min·m²", "tipo": "numero", "criticidad": "obligatorio", "como_obtener": "Decisión del técnico según el criterio de dimensionado."},
+  {"id": "DIS-004", "grupo": "DISENO", "parametro": "Tiempo de descarga (autonomía)", "unidad": "min", "tipo": "numero", "criticidad": "obligatorio", "como_obtener": "Decisión del técnico según el criterio de dimensionado."},
+  {"id": "DIS-005", "grupo": "DISENO", "parametro": "Modelo de boquilla", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Ficha del fabricante."},
+  {"id": "DIS-006", "grupo": "DISENO", "parametro": "Número de boquillas", "unidad": "ud", "tipo": "numero", "criticidad": "obligatorio", "como_obtener": "Diseño del técnico."},
+  {"id": "DIS-007", "grupo": "DISENO", "parametro": "Presión mínima en boquilla", "unidad": "bar", "tipo": "numero", "criticidad": "obligatorio", "como_obtener": "Ficha del fabricante o criterio de dimensionado."},
+  {"id": "CAL-001", "grupo": "CALCULO", "parametro": "Caudal de diseño", "unidad": "L/min", "tipo": "numero", "criticidad": "critico", "como_obtener": "Resultado del motor de cálculo (MIC Hidráulica). La IA no lo calcula."},
+  {"id": "CAL-002", "grupo": "CALCULO", "parametro": "Presión requerida", "unidad": "bar", "tipo": "numero", "criticidad": "critico", "como_obtener": "Resultado del motor de cálculo (MIC Hidráulica). La IA no la calcula."},
+  {"id": "CAL-003", "grupo": "CALCULO", "parametro": "Volumen de agua necesario", "unidad": "m³", "tipo": "numero", "criticidad": "obligatorio", "como_obtener": "Resultado del motor de cálculo."},
+  {"id": "CAL-004", "grupo": "CALCULO", "parametro": "Motor de cálculo y versión", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Nombre y versión de la herramienta con la que se ha calculado."},
+  {"id": "DOC-001", "grupo": "DOCUMENTOS", "parametro": "Plano de implantación (referencia y revisión)", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Plano recibido: número y revisión."},
+  {"id": "DOC-002", "grupo": "DOCUMENTOS", "parametro": "Presupuesto aceptado (referencia)", "unidad": "", "tipo": "texto", "criticidad": "obligatorio", "como_obtener": "Número y fecha del presupuesto."},
+  {"id": "DOC-003", "grupo": "DOCUMENTOS", "parametro": "Fichas técnicas disponibles", "unidad": "", "tipo": "texto", "criticidad": "opcional", "como_obtener": "Relación de fichas de fabricante recibidas."},
+  {"id": "DOC-004", "grupo": "DOCUMENTOS", "parametro": "Certificados disponibles", "unidad": "", "tipo": "texto", "criticidad": "opcional", "como_obtener": "Relación de certificados y registros existentes."}
+ ]
+}

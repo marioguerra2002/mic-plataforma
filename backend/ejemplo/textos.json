@@ -1,0 +1,9 @@
+{
+"objeto":"El presente documento tiene por objeto describir la instalación de protección contra incendios de los transformadores de {{IDE-002}}, situados en {{IDE-003}}.",
+"antecedentes":"El titular encargó los trabajos según el presupuesto {{DOC-002}}.\nEn la visita a las instalaciones se tomaron las medidas y se leyeron las placas que recoge esta memoria.",
+"instalacion_existente":"Número de transformadores a proteger: {{PCI-013}}. Se encuentran en un recinto de {{GEO-002}}, con una altura libre de {{GEO-005}}.\nProtección contra incendios existente: {{PCI-014}}.",
+"instalacion_proyectada":"Sistema propuesto: {{DIS-001}}. El suministro se realiza con la bomba {{PCI-020}} desde un depósito con un volumen útil de {{PCI-030}}.",
+"bases_diseno":"El dimensionado parte del criterio {{DIS-002}} y de los valores siguientes, fijados por el técnico responsable.",
+"solucion_adoptada":"La instalación proyectada emplea:\n- Boquillas: {{DIS-005}}, en número de {{DIS-006}}.\n- Densidad de aplicación: {{DIS-003}}.\n- Tiempo de descarga: {{DIS-004}}.",
+"resultados_calculo":"Los resultados proceden de {{CAL-004}}. Esta memoria los transcribe y no los recalcula."
+}
