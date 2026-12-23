@@ -1,5 +1,5 @@
 import { LoaderCircle, TriangleAlert, X } from 'lucide-react'
-import { type ButtonHTMLAttributes, type FormEvent, type ReactNode, useEffect, useId, useRef } from 'react'
+import { type ButtonHTMLAttributes, type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { quitarAviso, useAvisos } from './avisos'
 
 interface PropsBoton extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -35,6 +35,16 @@ interface PropsModal {
 export function Modal({ titulo, descripcion, alCerrar, alEnviar, enviar = 'Guardar', ocupado, error, ancho = 'normal', peligro, bloqueado, children }: PropsModal) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
+  const tocado = useRef(false)
+  const empezoFuera = useRef(false)
+  const [preguntar, setPreguntar] = useState(false)
+  const marcar = () => { tocado.current = true }
+  /** El fondo pertenece al propio dialog, así que se distingue por la posición. */
+  const esFuera = (e: { target: EventTarget; clientX: number; clientY: number }) => {
+    if (e.target !== ref.current) return false
+    const c = ref.current.getBoundingClientRect()
+    return e.clientX < c.left || e.clientX > c.right || e.clientY < c.top || e.clientY > c.bottom
+  }
   useEffect(() => {
     const d = ref.current!
     d.showModal()
@@ -54,8 +64,15 @@ export function Modal({ titulo, descripcion, alCerrar, alEnviar, enviar = 'Guard
         e.preventDefault()
         if (!ocupado) alCerrar()
       }}
+      // Solo con ratón, y si la pulsación empieza y acaba fuera: seleccionar texto y soltar fuera no cierra.
+      onPointerDown={(e) => { empezoFuera.current = e.pointerType === 'mouse' && e.button === 0 && esFuera(e) }}
+      onClick={(e) => {
+        if (!empezoFuera.current || !esFuera(e) || ocupado) return
+        if (alEnviar && tocado.current) setPreguntar(true)
+        else alCerrar()
+      }}
     >
-      <form onSubmit={enviarFormulario}>
+      <form onSubmit={enviarFormulario} onChange={marcar} onDrop={marcar}>
         <header>
           <div>
             <h2 id={id}>{titulo}</h2>
@@ -65,9 +82,15 @@ export function Modal({ titulo, descripcion, alCerrar, alEnviar, enviar = 'Guard
             <X size={18} />
           </button>
         </header>
-        <div className="modal-cuerpo">{children}</div>
+        <div className="modal-cuerpo" onClick={(e) => { if ((e.target as Element).closest('button')) marcar() }}>{children}</div>
         {error && <MensajeError error={error} />}
-        {alEnviar && (
+        {preguntar && !ocupado ? (
+          <footer role="alert">
+            <span className="modal-pregunta">Hay cambios sin guardar.</span>
+            <Boton onClick={alCerrar}>Descartar</Boton>
+            <Boton tono="principal" autoFocus onClick={() => setPreguntar(false)}>Seguir editando</Boton>
+          </footer>
+        ) : alEnviar && (
           <footer>
             <Boton onClick={alCerrar} disabled={ocupado}>Cancelar</Boton>
             <Boton type="submit" tono={peligro ? 'peligro' : 'principal'} ocupado={ocupado} disabled={bloqueado}>{enviar}</Boton>
