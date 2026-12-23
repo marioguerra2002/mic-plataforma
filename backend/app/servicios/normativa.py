@@ -7,6 +7,7 @@ import asyncio
 import datetime as dt
 import logging
 import re
+import time
 
 import httpx
 from sqlalchemy import select, text
@@ -20,6 +21,8 @@ from ..motor import mic_core as m
 registro = logging.getLogger("uvicorn.error")
 RE_BOE = re.compile(r"BOE-[A-Z]-\d{4}-\d{1,6}")
 VIGENTE = "Vigente"
+PAUSAS = (2, 5)  # segundos entre intentos de una misma petición
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 REINTENTO = dt.timedelta(hours=1)
 RONDA = 15 * 60  # segundos entre vistazos al calendario; así una consulta atrasada se hace al arrancar o al despertar el ordenador
 CERROJO = 7_301_513  # evita dos comprobaciones a la vez
@@ -36,10 +39,16 @@ def ahora() -> dt.datetime:
 # ---------- API del BOE ----------
 
 def _pedir(cliente: httpx.Client, id_: str, que: str):
-    try:
-        r = cliente.get(f"{ajustes.boe_url}/id/{id_}/{que}", headers={"Accept": "application/json"})
-    except httpx.HTTPError as e:
-        raise NoResponde("El BOE no responde. Comprueba la conexión a internet y vuelve a intentarlo.") from e
+    for pausa in (*PAUSAS, None):  # el BOE devuelve de vez en cuando un 503 que se pasa solo
+        try:
+            r = cliente.get(f"{ajustes.boe_url}/id/{id_}/{que}", headers={"Accept": "application/json"})
+        except httpx.HTTPError as e:
+            if pausa is None:
+                raise NoResponde("El BOE no responde. Comprueba la conexión a internet y vuelve a intentarlo.") from e
+        else:
+            if r.status_code < 500 or pausa is None:
+                break
+        time.sleep(pausa)
     if r.status_code == 404:
         raise m.ErrorMIC(f"El BOE no tiene texto consolidado de {id_}, así que no se puede vigilar.")
     if r.status_code != 200:
@@ -55,33 +64,58 @@ def _texto(x) -> str:
     return str(x.get("texto") or "").strip() if isinstance(x, dict) else str(x or "").strip()
 
 
-def _lista(x, clave) -> list:
-    """El BOE devuelve una lista, o un objeto con la lista dentro, o un solo elemento."""
-    if isinstance(x, dict) and clave in x:
-        x = x[clave]
-    return x if isinstance(x, list) else [x] if x else []
+def _lista(x, clave) -> list[dict]:
+    """El BOE envuelve las listas de varias formas: [{clave: [...]}], {clave: [...]} o un solo elemento."""
+    if isinstance(x, list):
+        return [z for y in x for z in _lista(y, clave)]
+    if isinstance(x, dict):
+        return _lista(x[clave], clave) if clave in x else [x]
+    return []
+
+
+def _dia(v) -> dt.date | None:
+    try:
+        return dt.datetime.strptime(str(v), "%Y%m%d").date()
+    except ValueError:
+        return None
+
+
+def _fecha_disposicion(ref: dict) -> dt.date | None:
+    """«…, por Real Decreto 770/2025, de 2 de septiembre» -> 2025-09-02. Solo si la disposición cambia la norma."""
+    if re.search("CONFORMIDAD|DICTA", ref["relacion"].upper()):
+        return None
+    k = re.findall(r"/(\d{4}), de (\d{1,2}) de ([a-z]+)", ref["texto"].lower())
+    try:
+        return dt.date(int(k[-1][0]), MESES.index(k[-1][2]) + 1, int(k[-1][1])) if k else None
+    except ValueError:
+        return None
 
 
 def leer(cliente: httpx.Client, id_: str) -> dict:
     d = _pedir(cliente, id_, "metadatos")
-    try:
-        actualizada = dt.datetime.strptime(d["fecha_actualizacion"], "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc)
-        titulo = _texto(d["titulo"])
-    except (KeyError, TypeError, ValueError) as e:
-        raise m.ErrorMIC("El BOE ha respondido con un formato que no se reconoce.") from e
+    titulo = _texto(d.get("titulo"))
+    if not titulo:
+        raise m.ErrorMIC("El BOE ha respondido con un formato que no se reconoce.")
     situacion = VIGENTE
     for campo, nombre in (("vigencia_agotada", "Vigencia agotada"), ("estatus_derogacion", "Derogada"), ("estatus_anulacion", "Anulada")):
         if d.get(campo) == "S":
             situacion = nombre
     a = _pedir(cliente, id_, "analisis")
     refs = _lista((a.get("referencias") or {}).get("posteriores") if isinstance(a, dict) else None, "posterior")
-    posteriores = [{"id": str(x.get("id_norma") or ""), "relacion": _texto(x.get("relacion")), "texto": _texto(x.get("texto"))} for x in refs if isinstance(x, dict)]
+    posteriores = [{"id": str(x.get("id_norma") or ""), "relacion": _texto(x.get("relacion")), "texto": _texto(x.get("texto"))} for x in refs]
+    # La «fecha_actualizacion» de los metadatos no sirve: el BOE la cambia también al retocar su base de datos. Cuenta la del último artículo
+    # modificado y, como hay cambios que no llegan al texto consolidado (en el Código Técnico, los documentos básicos), la de la última disposición.
+    bloques = _lista(_pedir(cliente, id_, "texto/indice"), "bloque")
+    fechas = [_dia(b.get("fecha_actualizacion")) for b in bloques] + [_fecha_disposicion(x) for x in posteriores]
+    actualizada = max((x for x in fechas if x), default=None)
+    if actualizada is None:
+        raise m.ErrorMIC("El BOE ha respondido con un formato que no se reconoce.")
     return {"titulo": titulo, "numero": _texto(d.get("numero_oficial")) or None, "situacion": situacion, "actualizada": actualizada, "posteriores": posteriores}
 
 
 # ---------- comprobación ----------
 
-def _fecha(d: dt.datetime) -> str:
+def _fecha(d: dt.date) -> str:
     return d.strftime("%d/%m/%Y")
 
 
@@ -93,7 +127,7 @@ def _apuntar(s: Session, n: NormaBoe, d: dict) -> bool:
             textos.append(f"Ahora consta como «{d['situacion']}». Antes, «{n.situacion}».")
         textos += [" ".join(t for t in (x["relacion"], x["texto"], f"({x['id']})" if x["id"] else "") if t) for x in d["posteriores"] if x not in n.posteriores]
         if not textos and n.actualizada != d["actualizada"]:
-            textos.append(f"El BOE ha actualizado el texto consolidado el {_fecha(d['actualizada'])}, sin indicar una disposición nueva.")
+            textos.append(f"El texto consolidado tiene cambios con fecha {_fecha(d['actualizada'])}.")
     if textos:
         s.add(CambioBoe(norma_id=n.id, detectado=ahora(), textos=textos))
     for k, v in d.items():
@@ -113,15 +147,16 @@ def comprobar(ids: list[str] | None = None, automatica: bool = False) -> dict:
                 with Sesion() as s:
                     ids = list(s.scalars(select(NormaBoe.id).order_by(NormaBoe.id)))
             r = {"comprobadas": 0, "cambiadas": 0, "fallidas": 0}
-            caido = None
+            caido, seguidas = None, 0
             with httpx.Client(timeout=30, follow_redirects=True) as cliente:
                 for i in ids:
                     d, error = None, caido
                     if not caido:
                         try:
-                            d = leer(cliente, i)
+                            d, seguidas = leer(cliente, i), 0
                         except NoResponde as e:
-                            error = caido = str(e)  # si el BOE no responde, no se insiste con las demás
+                            error, seguidas = str(e), seguidas + 1
+                            caido = error if seguidas == 2 else None  # dos seguidas: no se insiste con las demás
                         except m.ErrorMIC as e:
                             error = str(e)
                     with Sesion.begin() as s:
@@ -199,8 +234,8 @@ def _aviso(n: Norma, v: NormaBoe) -> str | None:
         return f"Consta en el BOE como «{v.situacion}»."
     if n.fecha_consulta is None:
         return "Falta la fecha en la que se consultó."
-    if v.actualizada.date() > n.fecha_consulta:
-        return f"El BOE la actualizó el {_fecha(v.actualizada)}, después de tu consulta."
+    if v.actualizada > n.fecha_consulta:
+        return f"Se modificó el {_fecha(v.actualizada)}, después de tu consulta."
     if any(c.detectado.date() > n.fecha_consulta for c in v.cambios):
         return "Se han detectado cambios después de tu consulta."
     return None

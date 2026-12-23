@@ -45,7 +45,7 @@ export function Component() {
             <div className="panel-cuerpo norma-vigilada">
               <p>
                 {n.situacion && <><Estado>{n.situacion}</Estado> </>}
-                {n.actualizada && <>Texto actualizado por el BOE el {fecha(n.actualizada)}. </>}
+                {n.actualizada && <>Última modificación: {fecha(n.actualizada)}. </>}
                 <span className="tenue">{n.consultada ? `Consultada el ${fechaHora(n.consultada)}.` : 'Todavía no se ha consultado.'}</span>{' '}
                 <a href={n.url} target="_blank" rel="noreferrer">Ver en el BOE <ExternalLink size={13} aria-hidden /></a>
               </p>

@@ -134,7 +134,7 @@ class NormaBoe(Base):
     titulo: Mapped[str]
     numero: Mapped[str | None]  # 513/2017
     situacion: Mapped[str | None]
-    actualizada: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    actualizada: Mapped[dt.date | None] = mapped_column(Date)  # última modificación de la norma
     posteriores: Mapped[list] = mapped_column(JSONB, default=list)
     consultada: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     intentada: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))

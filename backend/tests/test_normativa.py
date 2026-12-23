@@ -18,7 +18,7 @@ def boe(cliente, monkeypatch):
     estado = {"caido": False, "normas": {}, "peticiones": []}
 
     def norma(i, **k):
-        estado["normas"][i] = {"titulo": f"Norma {i}", "numero_oficial": "1/2000", "fecha_actualizacion": "20250903T100000Z", "vigencia_agotada": "N",
+        estado["normas"][i] = {"titulo": f"Norma {i}", "numero_oficial": "1/2000", "fecha_actualizacion": "20251219T194402Z", "modificada": "20250903", "vigencia_agotada": "N",
                                "estatus_derogacion": "N", "estatus_anulacion": "N", "posteriores": [], **k}
     for i, n in ((RIPCI, "513/2017"), ("BOE-A-2025-7190", "164/2025"), ("BOE-A-2014-6084", "337/2014"), ("BOE-A-2006-5515", "314/2006")):
         norma(i, numero_oficial=n)
@@ -28,14 +28,18 @@ def boe(cliente, monkeypatch):
         estado["peticiones"].append(q.url.path)
         if estado["caido"]:
             raise httpx.ConnectError("sin red")
-        i, que = q.url.path.split("/")[-2:]
+        i, que = q.url.path.split("/id/")[1].split("/", 1)
         assert q.headers["accept"] == "application/json"
         if i not in estado["normas"]:
             return httpx.Response(404, json={"status": {"code": "404"}, "data": []})
-        d = {k: v for k, v in estado["normas"][i].items() if k != "posteriores"}
+        d = {k: v for k, v in estado["normas"][i].items() if k not in ("posteriores", "modificada")}
         if que == "analisis":
-            d = {"referencias": {"posteriores": estado["normas"][i]["posteriores"]}}
+            x = estado["normas"][i]["posteriores"]  # con la misma forma que la respuesta real
+            d = {"materias": [], "referencias": {"posteriores": [{"posterior": x}]} if x else {}}
+        if que == "texto/indice":
+            d = {"bloque": [{"id": "a1", "fecha_actualizacion": "20170612"}, {"id": "a4", "fecha_actualizacion": estado["normas"][i]["modificada"]}]}
         return httpx.Response(200, json={"status": {"code": "200", "text": "ok"}, "data": [d]})
+    monkeypatch.setattr(normativa, "PAUSAS", (0, 0))
     real = httpx.Client
     monkeypatch.setattr(normativa.httpx, "Client", lambda **k: real(transport=httpx.MockTransport(responder)))
     yield estado
@@ -77,7 +81,7 @@ def test_primera_consulta_y_cambio_posterior(cliente, boe, u):
     assert cliente.post("/normativa/comprobar").json() == {"comprobadas": 4, "cambiadas": 0, "fallidas": 0}
     p, n = ver(cliente)
     assert n["situacion"] == "Vigente" and n["cambios"] == [] and p["avisos"] == 0 and p["consultas"][0]["comprobadas"] == 4
-    boe["norma"](RIPCI, numero_oficial="513/2017", fecha_actualizacion="20261201T090000Z",
+    boe["norma"](RIPCI, numero_oficial="513/2017", modificada="20261201",
                  posteriores=[{"id_norma": "BOE-A-2026-1", "relacion": {"codigo": "270", "texto": "SE MODIFICA"}, "texto": "el art. 4, por Real Decreto 1/2026"}])
     assert cliente.post("/normativa/comprobar").json()["cambiadas"] == 1
     f = fila(cliente, u)
@@ -105,7 +109,23 @@ def test_sin_conexion_conserva_lo_anterior_y_no_insiste(cliente, boe):
     boe["peticiones"].clear()
     assert cliente.post("/normativa/comprobar").json() == {"comprobadas": 0, "cambiadas": 0, "fallidas": 4}
     n = ver(cliente)[1]
-    assert len(boe["peticiones"]) == 1 and "no responde" in n["error"] and n["consultada"] == antes["consultada"] and n["situacion"] == "Vigente"
+    assert len(boe["peticiones"]) == 6 and "no responde" in n["error"] and n["consultada"] == antes["consultada"] and n["situacion"] == "Vigente"
+
+
+def test_retocar_la_base_de_datos_del_boe_no_es_un_cambio(cliente, boe, u):
+    poner(cliente, u)
+    cliente.post("/normativa/comprobar")
+    boe["norma"](RIPCI, numero_oficial="513/2017", fecha_actualizacion="20261220T100000Z")
+    assert cliente.post("/normativa/comprobar").json()["cambiadas"] == 0 and fila(cliente, u)["aviso"] is None
+
+
+def test_modificacion_que_no_llega_al_texto_consolidado(cliente, boe, u):
+    boe["norma"](RIPCI, numero_oficial="513/2017", modificada="20220615", posteriores=[
+        {"id_norma": "BOE-A-2025-7190", "relacion": {"texto": "SE MODIFICA"}, "texto": "el documento básico DB-SI, por Real Decreto 164/2025, de 4 de marzo"},
+        {"id_norma": "BOE-A-2026-9", "relacion": {"texto": "SE DICTA DE CONFORMIDAD"}, "texto": "por Orden 9/2026, de 4 de mayo"}])
+    poner(cliente, u, fecha_consulta="2024-01-01")
+    cliente.post("/normativa/comprobar")
+    assert ver(cliente)[1]["actualizada"] == "2025-03-04" and "04/03/2025" in fila(cliente, u)["aviso"]
 
 
 def test_calendario(cliente, boe, monkeypatch):

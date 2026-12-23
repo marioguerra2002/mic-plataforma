@@ -101,7 +101,7 @@ Límites actuales:
 
 Cada 7 días, el servidor consulta las normas vigiladas en la [API de datos abiertos del BOE](https://www.boe.es/datosabiertos/api/api.php), que es pública y no necesita clave. Si el ordenador estaba apagado cuando tocaba, la consulta se hace al arrancar la plataforma. El plazo se cambia con `MIC_NORMATIVA_DIAS`, en `.env`; con 0 solo se consulta a mano.
 
-El aviso aparece cuando el BOE actualiza una norma después de la fecha de consulta anotada en el proyecto. El técnico la revisa, decide si le afecta y anota la nueva fecha. Una norma que ya no está vigente avisa siempre, salvo que esté marcada como «No aplica».
+El aviso aparece cuando una norma se modifica después de la fecha de consulta anotada en el proyecto. El técnico la revisa, decide si le afecta y anota la nueva fecha. Una norma que ya no está vigente avisa siempre, salvo que esté marcada como «No aplica».
 
 La lista de partida (RIPCI, seguridad contra incendios en establecimientos industriales, alta tensión y Código Técnico) es provisional y se cambia en la propia web. No cubre las normas UNE y NFPA ni el Boletín Oficial de Canarias, y no busca normas nuevas que no estén en la lista.
 
