@@ -5,7 +5,6 @@ import type { Dato, Discrepancia, Documento, Entrada, Ficha, Fuente, Norma } fro
 import { hoy, leerNumero, valor } from '../../componentes/formato'
 import { Campo, Modal } from '../../componentes/ui'
 import { Pruebas } from '../../componentes/Pruebas'
-import { ZonaArchivo } from '../../componentes/ZonaArchivo'
 
 interface Base { proyecto: string; ficha: Ficha; alCerrar: () => void }
 
@@ -209,25 +208,6 @@ export function ModalNorma({ proyecto, ficha, norma, alCerrar }: Base & { norma?
         <Campo etiqueta="Responsable"><input required={conforme} value={n.responsable} onChange={pon('responsable')} /></Campo>
         <Campo etiqueta="Fecha de consulta"><input type="date" value={n.fecha_consulta} onChange={pon('fecha_consulta')} /></Campo>
       </div>
-    </Modal>
-  )
-}
-
-export function ModalImportarDatos({ proyecto, alCerrar }: Omit<Base, 'ficha'>) {
-  const [archivo, setArchivo] = useState<File | null>(null)
-  const guardar = useAccion(async () => {
-    let entrada: Entrada
-    try {
-      entrada = JSON.parse(await archivo!.text())
-    } catch {
-      throw new Error('El archivo no es un JSON válido.')
-    }
-    return pedir<Ficha>(`/proyectos/${proyecto}/ficha/cambios`, { metodo: 'POST', cuerpo: entrada })
-  }, { proyecto, hecho: 'Datos importados' })
-  return (
-    <Modal titulo="Importar datos" descripcion="Acepta el archivo JSON que prepara Claude con la skill de la ficha maestra al leer notas, fotos y documentos. Se comprueba entero antes de guardar nada."
-      enviar="Importar" bloqueado={!archivo} alCerrar={alCerrar} error={guardar.error} ocupado={guardar.isPending} alEnviar={() => guardar.mutate(undefined, { onSuccess: alCerrar })}>
-      <ZonaArchivo archivo={archivo} alElegir={setArchivo} acepta=".json" />
     </Modal>
   )
 }

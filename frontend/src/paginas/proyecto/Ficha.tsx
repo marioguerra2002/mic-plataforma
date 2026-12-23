@@ -1,12 +1,13 @@
-import { Check, FileJson, Plus, Save } from 'lucide-react'
+import { Check, Plus, Save, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { useCatalogo, useFicha } from '../../api/consultas'
 import type { Dato, Discrepancia, Fuente, Norma } from '../../api/tipos'
 import { conUnidad, fecha, valor } from '../../componentes/formato'
+import { ModalImportarDatos } from '../../componentes/ImportarDatos'
 import { ListaIncidencias } from '../../componentes/Incidencias'
 import { Boton, Cargando, Estado, MensajeError, Pestanas, Vacio } from '../../componentes/ui'
-import { ModalAprobar, ModalDato, ModalDatoNuevo, ModalDiscrepancia, ModalFuente, ModalImportarDatos, ModalNorma, ModalRevision } from './ModalesFicha'
+import { ModalAprobar, ModalDato, ModalDatoNuevo, ModalDiscrepancia, ModalFuente, ModalNorma, ModalRevision } from './ModalesFicha'
 
 const GRUPOS: Record<string, string> = {
   IDENTIFICACION: 'Identificación', GEOMETRIA: 'Recinto y medidas', TRANSFORMADORES: 'Transformadores', EXISTENTE: 'Instalación existente',
@@ -56,7 +57,7 @@ export function Component() {
           </p>
         </div>
         <div className="acciones">
-          <Boton icono={<FileJson size={16} />} onClick={() => setAbierto({ m: 'importar' })}>Importar datos</Boton>
+          <Boton icono={<Upload size={16} />} onClick={() => setAbierto({ m: 'importar' })}>Importar datos</Boton>
           <Boton icono={<Save size={16} />} disabled={f.cerrada} onClick={() => setAbierto({ m: 'revision' })}>Guardar revisión</Boton>
           <Boton tono="principal" icono={<Check size={16} />} disabled={f.estado === 'APROBADO' || criticas > 0}
             title={criticas > 0 ? 'Primero hay que cerrar los asuntos críticos' : undefined} onClick={() => setAbierto({ m: 'aprobar' })}>Aprobar</Boton>

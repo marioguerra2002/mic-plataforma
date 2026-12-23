@@ -7,7 +7,7 @@ from sqlalchemy import text
 
 from .motor import REGLAS
 from .motor import mic_core as m
-from .rutas import documentos, entregables, ficha, lectura, mediciones, proyectos, visita
+from .rutas import documentos, entregables, ficha, hoja, lectura, mediciones, proyectos, visita
 from .rutas.comun import BD
 from .servicios import archivos, plano, red
 from .servicios import lectura as serv_lectura
@@ -17,7 +17,7 @@ from .servicios.entregables import AUDITABLES, SECCIONES
 
 ETAPAS = ["Encargo", "Toma de datos", "Bases de diseño", "Diseño y cálculo", "Documentación", "Revisión y emisión", "Obra y cierre"]
 
-app = FastAPI(title="Plataforma MIC", version="0.2.0", docs_url="/docs", redoc_url=None)
+app = FastAPI(title="Plataforma MIC", version="0.3.0", docs_url="/docs", redoc_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 
 
@@ -49,5 +49,5 @@ def catalogo():
             "capitulos": serv_mediciones.CAPITULOS, "lectura_ia": serv_lectura.activa()}
 
 
-for modulo in (proyectos, ficha, visita, documentos, entregables, mediciones, lectura):
+for modulo in (proyectos, hoja, ficha, visita, documentos, entregables, mediciones, lectura):
     app.include_router(modulo.r)

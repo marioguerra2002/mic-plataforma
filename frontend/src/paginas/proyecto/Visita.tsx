@@ -1,18 +1,19 @@
 import '../../estilos/visita.css'
 import { useQueryClient } from '@tanstack/react-query'
-import { CloudUpload, Plus, Printer } from 'lucide-react'
+import { CloudUpload, Plus, Printer, Upload } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { useCatalogo, useDocumentos, useEscena, useFicha, useProyecto } from '../../api/consultas'
 import type { Dato } from '../../api/tipos'
 import { avisar } from '../../componentes/avisos'
 import { conUnidad, fecha, hoy, valor } from '../../componentes/formato'
+import { ModalImportarDatos } from '../../componentes/ImportarDatos'
 import { Boton, Cargando, Estado, MensajeError, Pestanas } from '../../componentes/ui'
 import { descartar, recuperar, reintentar, useCola, vaciar } from '../../visita/cola'
 import { type DatosVisita, type Medida, ModalEquipo, ModalMedida, ModalVisita, textoSeparacion } from '../../visita/modales'
 
 const REINTENTO = 15_000
-type Abierto = { m: 'visita'; despues?: Abierto } | { m: 'equipo' } | { m: 'medida'; q: Medida; de?: Medida[] }
+type Abierto = { m: 'visita'; despues?: Abierto } | { m: 'importar' } | { m: 'equipo' } | { m: 'medida'; q: Medida; de?: Medida[] }
 
 function useDatosVisita(id: string) {
   const clave = `mic-visita-${id}`
@@ -109,7 +110,7 @@ export function Component() {
           <p>{visita.tecnico ? <>{fecha(visita.fecha)}, {visita.tecnico}. {visita.instrumento}. </> : 'Apunta aquí lo que mides en la instalación. '}
             <button type="button" className="enlace" onClick={() => setAbierto({ m: 'visita' })}>{visita.tecnico ? 'Cambiar' : 'Poner técnico e instrumento'}</button></p>
         </div>
-        <div className="acciones"><Boton icono={<Printer size={16} />} onClick={() => print()}>Imprimir hoja</Boton></div>
+        <div className="acciones"><Boton icono={<Upload size={16} />} onClick={() => setAbierto({ m: 'importar' })}>Importar Excel</Boton><Boton icono={<Printer size={16} />} onClick={() => print()}>Imprimir hoja</Boton></div>
       </div>
 
       {mios.length > 0 && (
@@ -195,6 +196,7 @@ export function Component() {
       </section>
 
       {abierto?.m === 'visita' && <ModalVisita v={visita} alCerrar={() => setAbierto(null)} alGuardar={(v) => { setVisita(v); setAbierto(abierto.despues ?? null) }} />}
+      {abierto?.m === 'importar' && <ModalImportarDatos proyecto={id} alCerrar={() => setAbierto(null)} />}
       {abierto?.m === 'equipo' && <ModalEquipo proyecto={id} escena={escena.data} alCerrar={() => setAbierto(null)} alGuardar={() => guardado(null)} />}
       {abierto?.m === 'medida' && (() => {
         const { q, de } = abierto

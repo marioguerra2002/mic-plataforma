@@ -5,6 +5,7 @@ import { pedir } from '../api/cliente'
 import { useAccion, useCatalogo, useProyectos } from '../api/consultas'
 import type { Proyecto } from '../api/tipos'
 import { fecha } from '../componentes/formato'
+import { EnlacePlantilla } from '../componentes/ImportarDatos'
 import { Boton, Campo, Cargando, Estado, MensajeError, Modal, Vacio } from '../componentes/ui'
 import { ZonaArchivo } from '../componentes/ZonaArchivo'
 
@@ -24,7 +25,7 @@ export function Component() {
       <div className="titular">
         <h1>Proyectos</h1>
         <div className="acciones">
-          <Boton icono={<Upload size={16} />} onClick={() => setModal('importar')}>Importar ficha</Boton>
+          <Boton icono={<Upload size={16} />} onClick={() => setModal('importar')}>Importar Excel</Boton>
           <Boton tono="principal" icono={<FolderPlus size={16} />} onClick={() => setModal('nuevo')}>Nuevo proyecto</Boton>
         </div>
       </div>
@@ -97,11 +98,12 @@ function Importar({ alCerrar, alCrear }: PropsAlta) {
     const f = new FormData()
     f.append('archivo', archivo!)
     return pedir<Proyecto>('/proyectos/importar', { metodo: 'POST', cuerpo: f })
-  }, { hecho: 'Ficha importada' })
+  }, { hecho: 'Proyecto creado' })
   return (
-    <Modal titulo="Importar una ficha maestra" descripcion="Crea el proyecto a partir del Excel hecho con la skill de Claude o descargado de aquí."
+    <Modal titulo="Crear un proyecto desde Excel" descripcion="Con la plantilla rellena. También vale una ficha maestra hecha con la skill de Claude o descargada de aquí."
       enviar="Importar" bloqueado={!archivo} alCerrar={alCerrar} error={importar.error} ocupado={importar.isPending}
       alEnviar={() => importar.mutate(undefined, { onSuccess: alCrear })}>
+      <EnlacePlantilla />
       <ZonaArchivo archivo={archivo} alElegir={setArchivo} acepta=".xlsx" />
     </Modal>
   )

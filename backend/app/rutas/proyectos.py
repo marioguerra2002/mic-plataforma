@@ -9,7 +9,7 @@ from ..config import ajustes
 from ..esquemas import ProyectoEditado, ProyectoNuevo
 from ..modelos import Proyecto
 from ..motor import mic_core as m
-from ..servicios import ejemplo, fichas
+from ..servicios import ejemplo, fichas, hoja
 from .comun import BD, Escritura, Lectura
 from .documentos import recibir
 
@@ -46,15 +46,20 @@ def crear(e: ProyectoNuevo, s: BD):
 
 @r.post("/importar", status_code=201)
 def importar(archivo: UploadFile, s: BD, nombre: str | None = Form(None)):
-    """Crea el proyecto desde una ficha maestra (.xlsx) hecha con la skill de Claude."""
+    """Crea el proyecto desde la hoja de datos rellena o desde una ficha maestra hecha con la skill de Claude."""
     ajustes.carpeta_archivos.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix="tmp-", dir=ajustes.carpeta_archivos))
     try:
         excel = recibir(archivo, tmp)
         if excel.suffix.lower() != ".xlsx":
-            raise m.ErrorMIC("La ficha maestra debe ser un archivo .xlsx.")
-        _libre(s, m.leer_ficha(excel)["codigo"])
-        p = fichas.importar_excel(s, excel, (nombre or "").strip() or None)
+            raise m.ErrorMIC("Debe ser un archivo .xlsx.")
+        nombre = (nombre or "").strip() or None
+        if hoja.es_hoja(excel):
+            _libre(s, (hoja.leer_inicio(excel)["codigo"] or "").upper())
+            p = hoja.crear(s, excel, nombre)
+        else:
+            _libre(s, m.leer_ficha(excel)["codigo"])
+            p = fichas.importar_excel(s, excel, nombre)
         s.refresh(p)
         return resumen(p)
     finally:

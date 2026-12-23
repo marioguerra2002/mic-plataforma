@@ -65,6 +65,7 @@ docker compose exec -u root api chown -R mic /datos/archivos
 
 - **Ficha maestra:** cada dato guarda su valor, unidad, estado y fuente. Si dos fuentes se contradicen, queda anotado hasta que un técnico decide.
 - **Visita:** la lista de lo que hay que medir, pensada para el móvil, con fotos como prueba de cada dato. Permite situar equipos y obstáculos, medir separaciones y apuntar datos que no estaban previstos.
+- **Importar desde Excel:** se descarga una plantilla, se rellena con los datos del encargo, las medidas, los equipos y las separaciones, y se sube. Sirve para crear un proyecto o para completar uno que ya existe. En ese caso enseña antes qué cambia, y un valor que contradiga la ficha se registra como contradicción, sin sustituir el que había.
 - **Planos:** se dibujan tubos, boquillas, válvulas y equipos sobre el recinto, con un DXF o DWG de fondo si se quiere. Se descargan en PDF a escala, DXF y DWG.
 - **Modelo 3D:** se genera con los mismos datos. Se puede girar, medir y seleccionar elementos para cambiarlos. Se descarga en STEP y otros formatos.
 - **Mediciones:** las cantidades de tubería, accesorios, boquillas y equipos salen del plano. Los precios los pone el técnico, con su origen. Se descargan en Excel.

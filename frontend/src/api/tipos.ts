@@ -103,6 +103,18 @@ export interface Ficha {
   incidencias: Incidencia[]
 }
 
+export type AccionHoja = 'nuevo' | 'igual' | 'corrige' | 'contradice' | 'conserva' | 'pendiente'
+
+/** Lo que haría, o ha hecho, la importación de la hoja de datos. */
+export interface Importacion {
+  datos: { codigo: string; nombre: string; valor: string | null; antes: string | null; accion: AccionHoja }[]
+  equipos: { codigo: string; nombre: string; accion: AccionHoja }[]
+  cambia: boolean
+  abre_revision: boolean
+  huella: string
+  guardado: boolean
+}
+
 export interface Entrada {
   motivo?: string
   datos?: Record<string, unknown>[]
