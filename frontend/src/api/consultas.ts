@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { avisar } from '../componentes/avisos'
 import { pedir } from './cliente'
-import type { Auditoria, Catalogo, Documento, Escena, Ficha, GeometriaBase, Proyecto, TextosMemoria } from './tipos'
+import type { Auditoria, Catalogo, Documento, Escena, Ficha, GeometriaBase, Mediciones, Proyecto, TextosMemoria } from './tipos'
 
 const base = (id: string) => `/proyectos/${id}`
 
@@ -13,6 +13,7 @@ export const useMemoria = (id: string) => useQuery({ queryKey: ['proyecto', id, 
 export const useAuditorias = (id: string) => useQuery({ queryKey: ['proyecto', id, 'auditorias'], queryFn: () => pedir<Auditoria[]>(`${base(id)}/auditorias`) })
 export const useDocumentos = (id: string) => useQuery({ queryKey: ['proyecto', id, 'documentos'], queryFn: () => pedir<Documento[]>(`${base(id)}/documentos`) })
 export const useEscena = (id: string) => useQuery({ queryKey: ['proyecto', id, 'red'], queryFn: () => pedir<Escena>(`${base(id)}/red`) })
+export const useMediciones = (id: string) => useQuery({ queryKey: ['proyecto', id, 'mediciones'], queryFn: () => pedir<Mediciones>(`${base(id)}/mediciones`) })
 export const useGeometriaBase = (id: string, documento: string | undefined) =>
   useQuery({
     queryKey: ['plano-base', id, documento],

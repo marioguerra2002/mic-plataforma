@@ -12,9 +12,9 @@ from ..motor import mic_core as m
 from .plano import con_medidas, nuevo_dxf
 
 COLORES = {"suelo": (0.80, 0.82, 0.84), "tubo": (0.70, 0.13, 0.11), "nodo": (0.55, 0.10, 0.09), "boquilla": (0.85, 0.65, 0.20),
-           "transformador": (0.42, 0.50, 0.56), "bomba": (0.16, 0.38, 0.68), "deposito": (0.45, 0.65, 0.80)}
+           "transformador": (0.42, 0.50, 0.56), "bomba": (0.16, 0.38, 0.68), "deposito": (0.45, 0.65, 0.80), "obstaculo": (0.62, 0.60, 0.56)}
 CAPA = {"suelo": "MIC-RECINTO", "tubo": "MIC-TUBERIA", "nodo": "MIC-NODOS", "boquilla": "MIC-NODOS", "transformador": "MIC-EQUIPOS",
-        "bomba": "MIC-EQUIPOS", "deposito": "MIC-EQUIPOS"}
+        "bomba": "MIC-EQUIPOS", "deposito": "MIC-EQUIPOS", "obstaculo": "MIC-OBSTACULOS"}
 SUELO = 0.05
 
 

@@ -12,7 +12,7 @@ export const nuevoId = () => {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
 }
 
-export const PREFIJO = { union: 'N', boquilla: 'B', valvula: 'VA', suministro: 'S', transformador: 'TR', bomba: 'BO', deposito: 'DP' } as const
+export const PREFIJO = { union: 'N', boquilla: 'B', valvula: 'VA', suministro: 'S', transformador: 'TR', bomba: 'BO', deposito: 'DP', obstaculo: 'OB' } as const
 
 export function siguienteEtiqueta(lista: { etiqueta: string }[], prefijo: string, cifras = 2) {
   const n = Math.max(0, ...lista.map((x) => Number(new RegExp(`^${prefijo}-(\\d+)$`).exec(x.etiqueta)?.[1] ?? 0))) + 1
@@ -36,7 +36,7 @@ export function contorno(e: Equipo, m: Medidas): Punto[] {
 }
 
 export function crearNodo(red: Red, tipo: Nodo['tipo'], p: Punto, z: number): Nodo {
-  return { id: nuevoId(), etiqueta: siguienteEtiqueta(red.nodos, PREFIJO[tipo]), tipo, x: redondear(p.x), y: redondear(p.y), z, giro: 0, inclinacion: tipo === 'boquilla' ? -90 : 0 }
+  return { id: nuevoId(), etiqueta: siguienteEtiqueta(red.nodos, PREFIJO[tipo]), tipo, x: redondear(p.x), y: redondear(p.y), z, giro: 0, inclinacion: tipo === 'boquilla' ? -90 : 0, descripcion: null, accesorio: null }
 }
 
 /** Añade un tubo, salvo que ya exista uno entre los mismos puntos o los dos coincidan. */

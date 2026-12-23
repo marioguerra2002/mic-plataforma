@@ -28,6 +28,10 @@ export interface Catalogo {
   tipos_documento: string[]
   tipos_auditables: string[]
   extensiones: string[]
+  visita: { id: string; titulo: string; campos: string[] }[]
+  capitulos: string[]
+  /** La lectura de planos con IA tiene clave y se puede usar. */
+  lectura_ia: boolean
 }
 
 export interface Proyecto {
@@ -115,6 +119,8 @@ export interface Documento {
   generado: boolean
   tamano: number
   situacion: string | null
+  /** La foto es la prueba de este dato o equipo. */
+  dato: string | null
   creado: string
   desactualizado: boolean
   visible: boolean
@@ -136,11 +142,11 @@ export interface Auditoria {
 }
 
 export type TipoNodo = 'union' | 'boquilla' | 'valvula' | 'suministro'
-export type TipoEquipo = 'transformador' | 'bomba' | 'deposito'
+export type TipoEquipo = 'transformador' | 'bomba' | 'deposito' | 'obstaculo'
 export interface Medidas { largo: number | null; ancho: number | null; alto: number | null }
-export interface Nodo { id: string; etiqueta: string; tipo: TipoNodo; x: number; y: number; z: number; giro: number; inclinacion: number }
+export interface Nodo { id: string; etiqueta: string; tipo: TipoNodo; x: number; y: number; z: number; giro: number; inclinacion: number; descripcion: string | null; accesorio: string | null }
 export interface Tramo { id: string; etiqueta: string; desde: string; hasta: string; dn: number; material: string | null }
-export interface Equipo extends Medidas { id: string; etiqueta: string; tipo: TipoEquipo; referencia: string | null; x: number; y: number; z: number; giro: number }
+export interface Equipo extends Medidas { id: string; etiqueta: string; tipo: TipoEquipo; referencia: string | null; x: number; y: number; z: number; giro: number; descripcion: string | null }
 export interface Red { nodos: Nodo[]; tramos: Tramo[]; equipos: Equipo[] }
 export interface PlanoBase { documento_id: string; dx: number; dy: number; escala: number; visible: boolean; ancho: number; alto: number }
 export interface Escena extends Red {
@@ -148,6 +154,38 @@ export interface Escena extends Red {
   recinto: Medidas
   transformadores: Record<string, Medidas>
   faltan: { dato: string; texto: string }[]
+  accesorios: Record<string, string[]>
+  extremos_libres: string[]
+  separaciones: { a: string; b: string; plano: number | null; medida: number | null; dato: string | null; difiere: boolean }[]
   base: PlanoBase | null
 }
 export interface GeometriaBase { polilineas: [number, number][][]; textos: { x: number; y: number; s: string; h: number; g: number }[]; ancho: number; alto: number }
+
+export interface Partida {
+  id: number | null
+  clave: string | null
+  capitulo: string
+  descripcion: string
+  unidad: string
+  cantidad: number | null
+  criterio: string | null
+  elementos: string[]
+  precio: number | null
+  origen_precio: string | null
+  observaciones: string | null
+  excluida: boolean
+  importe: number | null
+  manual: boolean
+  /** Tenía precio, pero ya no está en el plano. */
+  sobrante: boolean
+}
+export interface Mediciones { partidas: Partida[]; capitulos: string[]; total: number; sin_precio: number; avisos: string[]; nota: string }
+
+/** Lo que propone la IA al leer un plano. Null es «el plano no lo dice». */
+export interface Propuesta {
+  recinto: Medidas
+  equipos: (Medidas & { tipo: TipoEquipo; nombre: string; x: number; y: number; z: number | null; giro: number })[]
+  nodos: { clave: string; tipo: TipoNodo; x: number; y: number; z: number | null }[]
+  tramos: { desde: string; hasta: string; dn: number | null; material: string | null }[]
+  dudas: string[]
+}

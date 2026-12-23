@@ -244,3 +244,30 @@ tbody tr:last-child td { border-bottom: 0; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition: none !important; }
   .girando { animation-duration: 2s !important; }
 }
+
+/* fotos que prueban un dato */
+.fotos { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.fotos > * { position: relative; width: 84px; height: 84px; border-radius: var(--radio); overflow: hidden; border: 1px solid var(--linea); font-size: 0.8rem; }
+.fotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fotos .icono { position: absolute; top: 2px; right: 2px; width: 28px; height: 28px; background: rgb(255 255 255 / 0.9); }
+.fotos .foto-nueva { display: grid; place-content: center; justify-items: center; gap: 0.2rem; border: 1.5px dashed var(--linea-2); color: var(--azul); cursor: pointer; }
+.foto-nueva:focus-within { outline: 2px solid var(--azul); outline-offset: 2px; }
+.foto-nueva input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.total > div { display: flex; justify-content: space-between; font-size: 1.12rem; }
+
+/* lectura de planos */
+.lectura .celda { width: 84px; }
+.lectura .campos .celda { width: 100%; }
+.lectura .celda-texto { min-width: 130px; }
+.lectura td select { min-width: 118px; width: auto; }
+.lectura .falta { border-color: var(--mal); background: var(--mal-suave); }
+.lectura .corto { width: auto; }
+.en-fila { display: flex; gap: 0.5rem; }
+.en-fila input { width: 120px !important; }
+.croquis { display: block; width: 100%; max-height: 420px; }
+.croquis line { stroke: #1f5fbf; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.croquis circle { fill: #b3261e; }
+.croquis rect { vector-effect: non-scaling-stroke; }
+.croquis-recinto { fill: none; stroke: var(--tinta); stroke-width: 2px; }
+.croquis-equipo { fill: rgb(154 91 19 / 0.09); stroke: #9a5b13; stroke-width: 1.5px; }
+.croquis-equipo.sin-medidas { stroke-dasharray: 5 4; }

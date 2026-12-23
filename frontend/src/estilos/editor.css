@@ -3,7 +3,7 @@
 .editor-barra > * { flex: none; }
 .editor-barra .hueco { flex: 1 1 0; min-width: 0.5rem; }
 .editor-barra hr { width: 1px; height: 24px; margin: 0 0.3rem; border: 0; background: var(--linea); }
-.herramienta { display: inline-flex; align-items: center; gap: 0.4rem; height: 34px; padding: 0 0.6rem; border: 1px solid transparent; border-radius: var(--radio); background: none; color: var(--tinta-2); cursor: pointer; white-space: nowrap; }
+.herramienta { display: inline-flex; align-items: center; gap: 0.4rem; height: 34px; padding: 0 0.6rem; border: 1px solid transparent; border-radius: var(--radio); background: none; color: var(--tinta-2); cursor: pointer; white-space: nowrap; text-decoration: none; }
 .herramienta:hover { background: var(--fondo); color: var(--tinta); }
 .herramienta[aria-pressed='true'] { background: var(--azul-suave); color: var(--azul-osc); border-color: #bcd0e4; }
 .en-linea { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--tinta-2); font-size: 0.9rem; }
@@ -29,6 +29,9 @@
 .lienzo .equipo.falta polygon, .lienzo .equipo.falta circle { stroke-dasharray: 5 4; }
 .lienzo .equipo text { fill: #7a470d; font-weight: 600; }
 .lienzo .equipo.elegido polygon, .lienzo .equipo.elegido circle { stroke-width: 3px; }
+.lienzo .equipo-obstaculo polygon { fill: rgb(85 97 109 / 0.12); stroke: var(--tinta-2); }
+.lienzo .equipo-obstaculo path { stroke: var(--tinta-3); stroke-width: 1px; }
+.lienzo .equipo-obstaculo text { fill: var(--tinta-2); }
 .lienzo .tramo line, .lienzo .tramo circle { stroke: #1f5fbf; stroke-width: 2.6px; fill: none; stroke-linecap: round; }
 .lienzo .tramo text { fill: #1b4f9c; }
 .lienzo .tramo.elegido line, .lienzo .tramo.elegido circle { stroke-width: 5.5px; }
@@ -65,3 +68,4 @@
   .lienzo-zoom { left: auto; right: 0.6rem; }
   .lienzo-posicion { display: none; }
 }
+.propiedades .separaciones li { display: grid; gap: 0.1rem; justify-items: start; padding: 0.4rem 0; border-bottom: 1px solid var(--linea); }

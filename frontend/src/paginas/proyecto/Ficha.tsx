@@ -6,7 +6,7 @@ import type { Dato, Discrepancia, Fuente, Norma } from '../../api/tipos'
 import { conUnidad, fecha, valor } from '../../componentes/formato'
 import { ListaIncidencias } from '../../componentes/Incidencias'
 import { Boton, Cargando, Estado, MensajeError, Pestanas, Vacio } from '../../componentes/ui'
-import { ModalAprobar, ModalDato, ModalDiscrepancia, ModalFuente, ModalImportarDatos, ModalNorma, ModalRevision } from './ModalesFicha'
+import { ModalAprobar, ModalDato, ModalDatoNuevo, ModalDiscrepancia, ModalFuente, ModalImportarDatos, ModalNorma, ModalRevision } from './ModalesFicha'
 
 const GRUPOS: Record<string, string> = {
   IDENTIFICACION: 'Identificación', GEOMETRIA: 'Recinto y medidas', TRANSFORMADORES: 'Transformadores', EXISTENTE: 'Instalación existente',
@@ -14,7 +14,7 @@ const GRUPOS: Record<string, string> = {
 }
 type Abierto =
   | { m: 'dato'; dato: Dato } | { m: 'discrepancia'; d: Discrepancia } | { m: 'fuente'; f?: Fuente } | { m: 'norma'; n?: Norma }
-  | { m: 'importar' } | { m: 'aprobar' } | { m: 'revision' }
+  | { m: 'nuevo' } | { m: 'importar' } | { m: 'aprobar' } | { m: 'revision' }
 
 export function Component() {
   const id = useParams().id!
@@ -24,8 +24,7 @@ export function Component() {
   const [abierto, setAbierto] = useState<Abierto | null>(null)
   const [busqueda, setBusqueda] = useState('')
   const [soloPendientes, setSoloPendientes] = useState(false)
-  if (ficha.error) return <main className="pagina"><MensajeError error={ficha.error} /></main>
-  if (!ficha.data) return <Cargando />
+  if (!ficha.data) return ficha.error ? <main className="pagina"><MensajeError error={ficha.error} /></main> : <Cargando />
   const f = ficha.data
   const cerrar = () => setAbierto(null)
   const abiertas = f.discrepancias.filter((d) => d.estado !== 'CERRADA')
@@ -72,6 +71,7 @@ export function Component() {
           <div className="filtros">
             <input type="search" aria-label="Buscar datos" placeholder="Buscar un dato" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
             <label className="marcar"><input type="checkbox" checked={soloPendientes} onChange={(e) => setSoloPendientes(e.target.checked)} /> Solo sin cerrar</label>
+            <Boton icono={<Plus size={15} />} onClick={() => setAbierto({ m: 'nuevo' })}>Añadir otro dato</Boton>
           </div>
           {grupos.map((g) => {
             const filas = visibles.filter((d) => d.grupo === g).sort((a, b) =>
@@ -198,6 +198,7 @@ export function Component() {
       {abierto?.m === 'discrepancia' && <ModalDiscrepancia proyecto={id} ficha={f} d={abierto.d} alCerrar={cerrar} />}
       {abierto?.m === 'fuente' && <ModalFuente proyecto={id} ficha={f} fuente={abierto.f} alCerrar={cerrar} />}
       {abierto?.m === 'norma' && <ModalNorma proyecto={id} ficha={f} norma={abierto.n} alCerrar={cerrar} />}
+      {abierto?.m === 'nuevo' && <ModalDatoNuevo proyecto={id} ficha={f} grupos={GRUPOS} alCerrar={cerrar} />}
       {abierto?.m === 'importar' && <ModalImportarDatos proyecto={id} alCerrar={cerrar} />}
       {abierto?.m === 'aprobar' && <ModalAprobar proyecto={id} ficha={f} alCerrar={cerrar} />}
       {abierto?.m === 'revision' && <ModalRevision proyecto={id} ficha={f} criticas={criticas} alCerrar={cerrar} />}

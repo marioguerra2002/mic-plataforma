@@ -1,6 +1,6 @@
 # Plataforma MIC
 
-Aplicación web para llevar un proyecto de ingeniería del despacho de principio a fin: ficha maestra, planos, modelo 3D, memoria, auditoría y documentos. Todo sale de los mismos datos: si cambia una medida en la ficha, cambian los planos, el 3D y la memoria.
+Aplicación web para llevar un proyecto de ingeniería del despacho de principio a fin: visita, ficha maestra, planos, modelo 3D, mediciones, memoria, auditoría y documentos. Todo sale de los mismos datos: si cambia una medida en la ficha, cambian los planos, el 3D y la memoria.
 
 ## Arrancar
 
@@ -22,6 +22,8 @@ La primera vez descarga y prepara todo, así que tarda. Después abre <http://lo
 | Actualizar a la última versión | `git pull && docker compose up -d --build` |
 | Ver qué ha fallado | `docker compose logs --tail 100` |
 
+Actualizar conserva los proyectos: los cambios de la base de datos se aplican solos al arrancar. Aun así, conviene hacer antes una copia de seguridad.
+
 `docker compose down -v` **borra todos los proyectos**. La contraseña de `.env` se fija en el primer arranque: cambiarla después impide entrar en la base de datos.
 
 ## Abrirla desde el móvil
@@ -34,6 +36,12 @@ Todavía no hay usuarios ni contraseña de acceso. Por eso la web solo se abre d
 4. Con el móvil en la misma wifi, abre `http://192.168.1.40:8080` con esa dirección.
 
 Si no carga, comprueba que el cortafuegos del Mac permite conexiones a Docker y que no es una wifi de invitados. Para volver a cerrarla, pon otra vez la almohadilla y repite el paso 2.
+
+### En una visita
+
+El móvil envía las medidas y las fotos al ordenador donde está la plataforma, así que los dos tienen que verse. Lo más sencillo es llevar el portátil y conectarlo a la wifi que comparte el móvil, y seguir los pasos de arriba con la dirección que tenga entonces.
+
+Si la conexión se corta con la página ya abierta, puedes seguir apuntando: queda guardado en el móvil y se envía al recuperarla. Lo que no se puede es abrir la página sin conexión. Para eso habría que publicarla en internet. Como alternativa, «Imprimir hoja» saca la lista en papel.
 
 ## Copias de seguridad
 
@@ -56,14 +64,18 @@ docker compose exec -u root api chown -R mic /datos/archivos
 ## Qué hace y qué no
 
 - **Ficha maestra:** cada dato guarda su valor, unidad, estado y fuente. Si dos fuentes se contradicen, queda anotado hasta que un técnico decide.
+- **Visita:** la lista de lo que hay que medir, pensada para el móvil, con fotos como prueba de cada dato. Permite situar equipos y obstáculos, medir separaciones y apuntar datos que no estaban previstos.
 - **Planos:** se dibujan tubos, boquillas, válvulas y equipos sobre el recinto, con un DXF o DWG de fondo si se quiere. Se descargan en PDF a escala, DXF y DWG.
 - **Modelo 3D:** se genera con los mismos datos. Se puede girar, medir y seleccionar elementos para cambiarlos. Se descarga en STEP y otros formatos.
+- **Mediciones:** las cantidades de tubería, accesorios, boquillas y equipos salen del plano. Los precios los pone el técnico, con su origen. Se descargan en Excel.
 - **Memoria y auditoría:** el Word sale de la plantilla y los datos; la auditoría compara los documentos con la ficha.
 
 Límites actuales:
 
 - **No comprueba el cálculo hidráulico.** Muestra los datos introducidos, sin decir si la red funciona.
 - Los documentos salen como borrador hasta que la ficha está aprobada y sin asuntos críticos. La aprobación pide un nombre, pero sin usuarios no se comprueba quién es.
+- Los accesorios (codos, tes y reducciones) se deducen de la geometría del trazado. Son una propuesta que confirma el técnico, y se pueden cambiar en cada punto.
+- La lista de la visita sale del manual, no de una hoja de visita real. Está en `backend/app/servicios/visita.py`.
 - Las reglas, los campos críticos y la plantilla son provisionales, pendientes de que los confirme el ingeniero.
 - Los DWG se han comprobado con dos programas libres, no con AutoCAD. Si alguno diera problemas, el DXF contiene el mismo plano.
 - En el 3D los tubos son macizos: sirve para ver recorridos y espacio, no para fabricar.
@@ -81,7 +93,15 @@ Límites actuales:
 - **Trazado:** el plano y el 3D editan la misma red (`frontend/src/red/almacen.ts`). El backend la guarda y genera los archivos en `backend/app/servicios/`.
 - **Reglas:** `backend/app/motor/` contiene los programas de las skills de Claude, y `reglas_mic.json` los campos, estados y criterios. Son una copia: un cambio en las reglas hay que hacerlo también en las skills. `ficha.py` tiene aquí un pequeño añadido.
 - **Base de datos:** los cambios de estructura van en `backend/migraciones/` y se aplican al arrancar.
-- **IA:** no hay ninguna conectada. La ficha ya admite importar un JSON de datos, que es por donde entraría.
+- **IA:** desactivada mientras no haya clave. Ver el apartado siguiente.
+
+## Lectura de planos con IA
+
+El recorrido está preparado: se elige un plano (DXF, DWG, PDF o imagen), la API de Claude propone recinto, equipos, puntos y tubos, un técnico lo revisa y lo aprobado pasa a la ficha, al plano y al 3D. Las alturas y diámetros que el plano no indica quedan en blanco y hay que completarlos.
+
+**Está desactivada y sin probar con planos reales**, porque necesita una clave de pago por uso de la [API de Claude](https://platform.claude.com). Las pruebas usan respuestas simuladas: comprueban el recorrido, no lo bien que lee. Para activarla, pon la clave en `MIC_CLAVE_IA`, en `.env`, y ejecuta `docker compose up -d`.
+
+Cada plano que se lee se envía a Anthropic, y el modelo elegido (`claude-opus-5-6`) exige que lo conserven 30 días. Conviene que el despacho lo autorice antes. El código está en `backend/app/servicios/lectura.py`.
 
 ## Programar
 

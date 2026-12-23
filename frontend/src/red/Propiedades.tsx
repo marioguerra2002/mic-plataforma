@@ -55,7 +55,7 @@ export function Propiedades({ proyecto, escena }: { proyecto: string; escena: Es
   const equipo = red.equipos.find((e) => e.id === seleccion)
   return (
     <aside className="propiedades" aria-label="Propiedades">
-      {nodo ? <DeNodo key={nodo.id} n={nodo} red={red} /> : tramo ? <DeTramo key={tramo.id} t={tramo} red={red} />
+      {nodo ? <DeNodo key={nodo.id} n={nodo} red={red} escena={escena} /> : tramo ? <DeTramo key={tramo.id} t={tramo} red={red} />
         : equipo ? <DeEquipo key={equipo.id} e={equipo} escena={escena} proyecto={proyecto} /> : <General red={red} escena={escena} proyecto={proyecto} />}
     </aside>
   )
@@ -66,6 +66,7 @@ function Cabecera({ titulo, sub }: { titulo: string; sub: ReactNode }) {
 }
 
 function General({ red, escena, proyecto }: { red: Red; escena: Escena; proyecto: string }) {
+  const sucio = useRed((s) => s.sucio)
   const nodos = new Map(red.nodos.map((n) => [n.id, n]))
   const metros = red.tramos.reduce((s, t) => s + distancia(nodos.get(t.desde)!, nodos.get(t.hasta)!), 0)
   const r = escena.recinto
@@ -86,11 +87,56 @@ function General({ red, escena, proyecto }: { red: Red; escena: Escena; proyecto
       <details><summary>Equipos ({red.equipos.length})</summary><ul>{red.equipos.map((e) => fila(e, tipos_equipo[e.tipo]))}</ul></details>
       <details><summary>Puntos ({red.nodos.length})</summary><ul>{red.nodos.map((n) => fila(n, tipos_nodo[n.tipo]))}</ul></details>
       <details><summary>Tramos ({red.tramos.length})</summary><ul>{red.tramos.map((t) => fila(t, `DN${t.dn}`))}</ul></details>
+      <Separaciones lista={escena.separaciones} sucio={sucio} />
     </>
   )
 }
 
-function DeNodo({ n, red }: { n: Nodo; red: Red }) {
+function TextoLibre({ etiqueta, v, alCambiar, ayuda }: { etiqueta: string; v: string | null; alCambiar: (v: string | null) => void; ayuda?: string }) {
+  return (
+    <Campo etiqueta={etiqueta} ayuda={ayuda}>
+      <input key={v} defaultValue={v ?? ''} maxLength={300} onBlur={(e) => { const t = e.target.value.trim() || null; if (t !== v) alCambiar(t) }} />
+    </Campo>
+  )
+}
+
+function Separaciones({ lista, sucio }: { lista: Escena['separaciones']; sucio: boolean }) {
+  if (!lista.length) return null
+  return (
+    <details>
+      <summary>Separaciones ({lista.length})</summary>
+      {sucio && <p className="tenue">Se actualizan al guardar.</p>}
+      <ul className="separaciones">
+        {lista.map((s) => (
+          <li key={`${s.a}|${s.b}`}>
+            <span>{s.a} y {s.b.toLowerCase().startsWith('pared') ? s.b.toLowerCase() : s.b}</span>
+            <span className="tenue">{s.plano === null ? 'Sin comparar con el plano' : `${valor(s.plano)} m en el plano`}{s.medida !== null && `, ${valor(s.medida)} m en ${s.dato}`}</span>
+            {s.difiere && <span className="estado estado-aviso">No coinciden</span>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+function Accesorio({ n, escena }: { n: Nodo; escena: Escena }) {
+  const sucio = useRed((s) => s.sucio)
+  const [otro, setOtro] = useState(false)
+  const modo = otro ? 'otro' : n.accesorio === null ? '' : n.accesorio === 'Ninguno' ? 'ninguno' : 'otro'
+  const pon = (accesorio: string | null) => editar<Nodo>('nodos', n.id, { accesorio })
+  return (
+    <>
+      <Campo etiqueta="Accesorio" ayuda={modo ? undefined : sucio ? 'Se deduce del trazado al guardar.' : (escena.accesorios[n.id]?.join(', ') ?? 'Según el trazado, no lleva ninguno.')}>
+        <select value={modo} onChange={(e) => { setOtro(e.target.value === 'otro'); if (e.target.value !== 'otro') pon(e.target.value ? 'Ninguno' : null) }}>
+          <option value="">Según el trazado</option><option value="ninguno">Ninguno</option><option value="otro">Otro</option>
+        </select>
+      </Campo>
+      {modo === 'otro' && <TextoLibre etiqueta="Cuál" v={n.accesorio === 'Ninguno' ? null : n.accesorio} ayuda="Por ejemplo: tapón DN50." alCambiar={(v) => { setOtro(false); pon(v) }} />}
+    </>
+  )
+}
+
+function DeNodo({ n, red, escena }: { n: Nodo; red: Red; escena: Escena }) {
   const tipos = useCatalogo().data!.tipos_nodo
   const [montante, setMontante] = useState(false)
   const pon = (k: keyof Nodo) => (v: number | null) => editar<Nodo>('nodos', n.id, { [k]: v })
@@ -111,6 +157,8 @@ function DeNodo({ n, red }: { n: Nodo; red: Red }) {
         {n.tipo === 'boquilla' && <><Numero etiqueta="Giro (°)" v={n.giro} alCambiar={pon('giro')} />
           <Numero etiqueta="Inclinación (°)" v={n.inclinacion} min={-90} max={90} alCambiar={pon('inclinacion')} /></>}
       </div>
+      {n.tipo !== 'union' && <TextoLibre etiqueta="Descripción" v={n.descripcion} ayuda="Modelo o tipo. Sale en las mediciones." alCambiar={(descripcion) => editar<Nodo>('nodos', n.id, { descripcion })} />}
+      <Accesorio n={n} escena={escena} />
       {n.tipo === 'boquilla' && <small className="tenue">Inclinación: −90 apunta hacia abajo, 0 en horizontal y 90 hacia arriba.</small>}
       <Boton icono={<ArrowUpDown size={15} />} onClick={() => setMontante(true)}>Añadir tubo vertical</Boton>
       <Borrar id={n.id} texto={tubos.length ? 'Eliminar con sus tubos' : 'Eliminar'} />
@@ -191,10 +239,11 @@ function DeEquipo({ e, escena, proyecto }: { e: Equipo; escena: Escena; proyecto
         <Numero etiqueta="Y del centro (m)" v={e.y} alCambiar={pon('y')} />
         <Numero etiqueta="Altura de la base (m)" v={e.z} alCambiar={pon('z')} />
         {!redondo && <Numero etiqueta="Giro (°)" v={e.giro} alCambiar={pon('giro')} />}
-        {e.tipo === 'bomba' && <><Numero etiqueta="Largo (m)" v={e.largo} min={0.01} vacio alCambiar={pon('largo')} /><Numero etiqueta="Ancho (m)" v={e.ancho} min={0.01} vacio alCambiar={pon('ancho')} /></>}
+        {(e.tipo === 'bomba' || e.tipo === 'obstaculo') && <><Numero etiqueta="Largo (m)" v={e.largo} min={0.01} vacio alCambiar={pon('largo')} /><Numero etiqueta="Ancho (m)" v={e.ancho} min={0.01} vacio alCambiar={pon('ancho')} /></>}
         {redondo && <Numero etiqueta="Diámetro (m)" v={e.largo} min={0.01} vacio alCambiar={(v) => editar<Equipo>('equipos', e.id, { largo: v, ancho: v })} />}
         {e.tipo !== 'transformador' && <Numero etiqueta="Alto (m)" v={e.alto} min={0.01} vacio alCambiar={pon('alto')} />}
       </div>
+      <TextoLibre etiqueta="Descripción" v={e.descripcion} alCambiar={(descripcion) => editar<Equipo>('equipos', e.id, { descripcion })} />
       {e.tipo === 'transformador' && (
         <p className="tenue">
           {completas ? `Mide ${valor(m.largo)} × ${valor(m.ancho)} × ${valor(m.alto)} m según la ficha. ` : 'Faltan sus medidas en la ficha, así que no se puede dibujar a escala. '}

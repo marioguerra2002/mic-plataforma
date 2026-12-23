@@ -2,7 +2,9 @@
 import datetime as dt
 import uuid
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, UniqueConstraint, func
+from decimal import Decimal
+
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Numeric, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -45,6 +47,7 @@ class Proyecto(Base):
     nodos: Mapped[list["Nodo"]] = _hijos("Nodo", "Nodo.etiqueta")
     tramos: Mapped[list["Tramo"]] = _hijos("Tramo", "Tramo.etiqueta")
     equipos: Mapped[list["Equipo"]] = _hijos("Equipo", "Equipo.etiqueta")
+    partidas: Mapped[list["Partida"]] = _hijos("Partida", "Partida.id")
     plano_base: Mapped["PlanoBase | None"] = relationship(cascade="all, delete-orphan", passive_deletes=True)
 
 
@@ -152,6 +155,7 @@ class Documento(DeProyecto, Base):
     huella_ficha: Mapped[str | None]
     red_version: Mapped[int | None]
     situacion: Mapped[str | None]
+    dato: Mapped[str | None]  # dato o equipo del que esta foto es la prueba
     creado: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -184,6 +188,8 @@ class Nodo(DeProyecto, Base):
     z: Mapped[float]
     giro: Mapped[float] = mapped_column(default=0)
     inclinacion: Mapped[float] = mapped_column(default=0)
+    descripcion: Mapped[str | None]
+    accesorio: Mapped[str | None]  # vacío: se deduce del trazado; «Ninguno»: no lleva
 
 
 class Tramo(DeProyecto, Base):
@@ -199,7 +205,7 @@ class Tramo(DeProyecto, Base):
 
 
 class Equipo(DeProyecto, Base):
-    """Transformador, bomba o depósito colocado en el plano.
+    """Transformador, bomba, depósito u obstáculo colocado en el plano.
 
     Un transformador no guarda sus medidas: salen de la ficha (PCI-008 a PCI-010) por su `referencia` (T1, T2…).
     """
@@ -218,6 +224,30 @@ class Equipo(DeProyecto, Base):
     largo: Mapped[float | None]
     ancho: Mapped[float | None]
     alto: Mapped[float | None]
+    descripcion: Mapped[str | None]
+
+
+class Partida(DeProyecto, Base):
+    """Lo que el técnico añade a las mediciones.
+
+    Con `clave`, el precio de una partida que sale del plano: su cantidad no se guarda, se calcula cada vez.
+    Sin ella, una partida escrita a mano.
+    """
+
+    __tablename__ = "partida"
+    __table_args__ = (UniqueConstraint("proyecto_id", "clave"), CheckConstraint("precio is null or origen_precio is not null", name="origen_precio"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    clave: Mapped[str | None]
+    capitulo: Mapped[str]
+    descripcion: Mapped[str]
+    unidad: Mapped[str]
+    cantidad: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    criterio: Mapped[str | None]
+    precio: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    origen_precio: Mapped[str | None]
+    observaciones: Mapped[str | None]
+    excluida: Mapped[bool] = mapped_column(default=False)
 
 
 class PlanoBase(Base):

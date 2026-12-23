@@ -20,11 +20,11 @@ export function useEditorRed(id: string) {
       metodo: 'PUT',
       cuerpo: {
         version,
-        nodos: red.nodos.map(({ id, etiqueta, tipo, x, y, z, giro, inclinacion }) => ({ id, etiqueta, tipo, x, y, z, giro, inclinacion })),
+        nodos: red.nodos.map(({ id, etiqueta, tipo, x, y, z, giro, inclinacion, descripcion, accesorio }) => ({ id, etiqueta, tipo, x, y, z, giro, inclinacion, descripcion, accesorio })),
         tramos: red.tramos.map(({ id, etiqueta, desde, hasta, dn, material }) => ({ id, etiqueta, desde, hasta, dn, material })),
         // Las medidas de los transformadores no se envían: pertenecen a la ficha.
-        equipos: red.equipos.map(({ id, etiqueta, tipo, referencia, x, y, z, giro, largo, ancho, alto }) => ({
-          id, etiqueta, tipo, referencia, x, y, z, giro, ...(tipo === 'transformador' ? {} : { largo, ancho, alto }),
+        equipos: red.equipos.map(({ id, etiqueta, tipo, referencia, x, y, z, giro, largo, ancho, alto, descripcion }) => ({
+          id, etiqueta, tipo, referencia, x, y, z, giro, descripcion, ...(tipo === 'transformador' ? {} : { largo, ancho, alto }),
         })),
       },
     })

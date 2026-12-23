@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +13,9 @@ class Ajustes(BaseSettings):
     carpeta_archivos: Path = Path("/datos/archivos")
     conversor_url: str = "http://conversor:8080"
     tamano_maximo_mb: int = 100
+    # Lectura de planos con IA. Sin clave, está desactivada y no se envía nada fuera.
+    clave_ia: SecretStr = SecretStr("")
+    modelo_ia: str = "claude-opus-5-6"
 
 
 ajustes = Ajustes()

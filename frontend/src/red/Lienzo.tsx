@@ -6,7 +6,7 @@ import { conTramo, contorno, crearNodo, limites, medidas, nuevoId, partirTramo, 
 
 export type Herramienta = 'seleccionar' | 'tubo' | TipoNodo | TipoEquipo
 const NODOS: Herramienta[] = ['union', 'boquilla', 'valvula', 'suministro']
-const EQUIPOS: Herramienta[] = ['transformador', 'bomba', 'deposito']
+const EQUIPOS: Herramienta[] = ['transformador', 'bomba', 'deposito', 'obstaculo']
 
 interface Vista { cx: number; cy: number; k: number }
 interface Props {
@@ -137,7 +137,7 @@ export function Lienzo({ escena, geometria, herramienta, alTerminar, altura, alC
       const usados = red.equipos.map((e) => e.referencia)
       const referencia = tipo === 'transformador' ? (Object.keys(escena.transformadores).find((r) => !usados.includes(r)) ?? 'T1') : null
       const id = nuevoId()
-      cambiar((r) => ({ ...r, equipos: [...r.equipos, { id, etiqueta: siguienteEtiqueta(r.equipos, PREFIJO[tipo], 1), tipo, referencia, ...p, z: 0, giro: 0, largo: null, ancho: null, alto: null }] }))
+      cambiar((r) => ({ ...r, equipos: [...r.equipos, { id, etiqueta: siguienteEtiqueta(r.equipos, PREFIJO[tipo], 1), tipo, referencia, ...p, z: 0, giro: 0, largo: null, ancho: null, alto: null, descripcion: null }] }))
       seleccionar(id)
       return alTerminar()
     }
@@ -273,11 +273,12 @@ export function Lienzo({ escena, geometria, herramienta, alTerminar, altura, alC
         {red.equipos.map((e) => {
           const m = medidas(e, escena.transformadores)
           const falta = !(m.largo && m.ancho && m.alto)
-          const clase = `equipo ${falta ? 'falta' : ''} ${e.id === seleccion ? 'elegido' : ''}`
+          const clase = `equipo equipo-${e.tipo} ${falta ? 'falta' : ''} ${e.id === seleccion ? 'elegido' : ''}`
           return (
             <g key={e.id} className={clase}>
               {e.tipo === 'deposito' ? <circle cx={X(e.x)} cy={Y(e.y)} r={((m.largo ?? 1) / 2) * v.k} />
                 : <polygon points={contorno(e, m).map((p) => `${X(p.x)},${Y(p.y)}`).join(' ')} />}
+              {e.tipo === 'obstaculo' && <path d={[[0, 2], [1, 3]].map((par) => `M${par.map((i) => { const p = contorno(e, m)[i]; return `${X(p.x)} ${Y(p.y)}` }).join('L')}`).join('')} />}
               <text x={X(e.x)} y={Y(e.y) + 4} textAnchor="middle">{e.etiqueta}{falta ? ' (sin medidas)' : ''}</text>
             </g>
           )

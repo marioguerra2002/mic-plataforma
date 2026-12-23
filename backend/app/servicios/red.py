@@ -1,5 +1,6 @@
 """Red de tuberías y equipos: la tabla única de la que salen el plano y el modelo 3D."""
 import math
+import re
 
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
@@ -7,12 +8,14 @@ from sqlalchemy.orm import Session
 from ..modelos import Equipo, Nodo, Proyecto, Tramo
 from ..motor import REGLAS
 from ..motor import mic_core as m
+from . import geometria
 
 # Diámetro nominal -> diámetro exterior en mm (tubo de acero, serie 1 de ISO 4200 / EN 10220).
 DIAMETROS = {15: 21.3, 20: 26.9, 25: 33.7, 32: 42.4, 40: 48.3, 50: 60.3, 65: 76.1, 80: 88.9, 100: 114.3, 125: 139.7,
              150: 168.3, 200: 219.1, 250: 273.0, 300: 323.9}
 TIPOS_NODO = {"union": "Unión", "boquilla": "Boquilla", "valvula": "Válvula", "suministro": "Suministro"}
-TIPOS_EQUIPO = {"transformador": "Transformador", "bomba": "Bomba", "deposito": "Depósito"}
+TIPOS_EQUIPO = {"transformador": "Transformador", "bomba": "Bomba", "deposito": "Depósito", "obstaculo": "Obstáculo"}
+PREFIJOS_EQUIPO = {"transformador": "TR", "bomba": "BO", "deposito": "DP", "obstaculo": "OB"}
 
 
 def _numero(f, i):
@@ -35,7 +38,7 @@ def escena(p: Proyecto, f: dict) -> dict:
     transformadores = [t or "T1" for t in m.elementos(f["datos"])]
     equipos = []
     for e in p.equipos:
-        x = {k: getattr(e, k) for k in ("etiqueta", "tipo", "referencia", "x", "y", "z", "giro", "largo", "ancho", "alto")}
+        x = {k: getattr(e, k) for k in ("etiqueta", "tipo", "referencia", "x", "y", "z", "giro", "largo", "ancho", "alto", "descripcion")}
         x["id"] = str(e.id)
         if e.tipo == "transformador":
             x.update(medidas_transformador(f, e.referencia))
@@ -43,15 +46,18 @@ def escena(p: Proyecto, f: dict) -> dict:
             origen = "en la ficha (PCI-008 a PCI-010)" if e.tipo == "transformador" else "en sus propiedades"
             faltan.append({"dato": e.etiqueta, "texto": f"{e.etiqueta}: faltan medidas {origen}."})
         equipos.append(x)
-    nodos = [{"id": str(n.id), **{k: getattr(n, k) for k in ("etiqueta", "tipo", "x", "y", "z", "giro", "inclinacion")}} for n in p.nodos]
+    nodos = [{"id": str(n.id), **{k: getattr(n, k) for k in ("etiqueta", "tipo", "x", "y", "z", "giro", "inclinacion", "descripcion", "accesorio")}} for n in p.nodos]
     por_id = {n["id"]: n for n in nodos}
     tramos = []
     for t in p.tramos:
         a, b = por_id[str(t.desde)], por_id[str(t.hasta)]
         tramos.append({"id": str(t.id), "etiqueta": t.etiqueta, "desde": a["id"], "hasta": b["id"], "dn": t.dn, "material": t.material,
                        "exterior": DIAMETROS[t.dn], "longitud": round(math.dist([a[k] for k in "xyz"], [b[k] for k in "xyz"]), 3)})
+    medidas = [d for d in f["datos"].values() if d["unidad"] == "m" and m.hay_valor(d) and m.es_numero(d["valor"])]
     return {"version": p.red_version, "recinto": rec, "transformadores": {t: medidas_transformador(f, t) for t in transformadores},
-            "nodos": nodos, "tramos": tramos, "equipos": equipos, "faltan": faltan}
+            "nodos": nodos, "tramos": tramos, "equipos": equipos, "faltan": faltan,
+            "accesorios": geometria.accesorios(nodos, tramos), "extremos_libres": geometria.extremos_libres(nodos, tramos),
+            "separaciones": geometria.separaciones(equipos, rec, medidas)}
 
 
 def reemplazar(s: Session, p: Proyecto, nodos: list, tramos: list, equipos: list) -> None:
@@ -90,6 +96,40 @@ def reemplazar(s: Session, p: Proyecto, nodos: list, tramos: list, equipos: list
     s.flush()
     p.red_version += 1
     s.expire(p, ["nodos", "tramos", "equipos"])
+
+
+def anadir_equipo(s: Session, p: Proyecto, f: dict, e) -> Equipo:
+    """Sitúa un equipo medido en la visita, sin tocar el resto. Repetir el envío no lo duplica."""
+    previo = s.get(Equipo, e.id)
+    if previo is not None:
+        if previo.proyecto_id != p.id:
+            raise m.ErrorMIC("Ese equipo es de otro proyecto.")
+        return previo
+    medidas, referencia = {"largo": e.largo, "ancho": e.ancho, "alto": e.alto}, None
+    if e.tipo == "transformador":
+        usadas = {x.referencia for x in p.equipos}
+        existentes = [t or "T1" for t in m.elementos(f["datos"])]
+        referencia = e.referencia or next((t for t in existentes if t not in usadas), "T1")
+        if referencia not in existentes:
+            raise m.ErrorMIC(f"La ficha no tiene datos del transformador {referencia}.")
+        if referencia in usadas:
+            raise m.ErrorMIC(f"El transformador {referencia} ya está en el plano. Muévelo desde Planos.")
+        medidas = medidas_transformador(f, referencia)
+    if e.tipo == "deposito":
+        medidas["ancho"] = medidas["largo"]
+    if not all(medidas.values()):
+        raise m.ErrorMIC("Para situarlo hacen falta su largo, su ancho y su alto."
+                         + (" Mide antes el transformador." if e.tipo == "transformador" else ""))
+    prefijo = PREFIJOS_EQUIPO[e.tipo]
+    numeros = [int(k[1]) for x in p.equipos if (k := re.fullmatch(rf"{prefijo}-(\d+)", x.etiqueta))]
+    q = Equipo(id=e.id, proyecto_id=p.id, etiqueta=f"{prefijo}-{max(numeros, default=0) + 1}", tipo=e.tipo, referencia=referencia, descripcion=e.descripcion,
+               x=round(e.a_izquierda + medidas["largo"] / 2, 3), y=round(e.a_abajo + medidas["ancho"] / 2, 3), z=e.altura, giro=0,
+               **({} if e.tipo == "transformador" else medidas))
+    s.add(q)
+    p.red_version += 1
+    s.flush()
+    s.expire(p, ["equipos"])
+    return q
 
 
 def rotulo(p: Proyecto, f: dict, borrador: bool, revision: str) -> dict:

@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from ..config import ajustes
 from ..modelos import Documento
 from ..motor import mic_core as m
-from ..servicios import archivos, fichas
+from ..servicios import archivos, entregables, fichas
 from .comun import BD, Escritura, Lectura, documento
 
 r = APIRouter(prefix="/proyectos/{proyecto_id}", tags=["Documentos"])
@@ -34,26 +34,38 @@ def recibir(archivo: UploadFile, carpeta: Path) -> Path:
     return destino
 
 
-def vista(d: Documento, huella: str | None = None, red_version: int | None = None) -> dict:
+def vista(d: Documento, viejo: bool = False) -> dict:
     """`desactualizado`: se generó con datos que han cambiado después."""
-    viejo = bool(d.generado and huella and d.tipo != "Auditoria" and (d.huella_ficha != huella or (d.red_version is not None and d.red_version != red_version)))
     return {"id": d.id, "tipo": d.tipo, "nombre": d.nombre, "revision": d.revision, "carpeta": d.carpeta, "generado": d.generado, "tamano": d.tamano,
-            "situacion": d.situacion, "creado": d.creado, "desactualizado": viejo, "visible": Path(d.nombre).suffix.lower() in VISIBLES}
+            "situacion": d.situacion, "dato": d.dato, "creado": d.creado, "desactualizado": viejo, "visible": Path(d.nombre).suffix.lower() in VISIBLES}
 
 
 @r.get("/documentos")
 def listar(p: Lectura):
-    h = m.huella(fichas.leer(p))
-    return [vista(d, h, p.red_version) for d in p.documentos]
+    f = fichas.leer(p)
+    h = entregables.huella_mediciones(p, f) if any(d.generado and d.tipo == "Mediciones" for d in p.documentos) else None
+    return [vista(d, entregables.desactualizado(p, f, d, h)) for d in p.documentos]
 
 
 @r.post("/documentos", status_code=201)
-def subir(archivo: UploadFile, p: Escritura, s: BD, tipo: str = Form("Otro")):
+def subir(archivo: UploadFile, p: Escritura, s: BD, tipo: str = Form("Otro"), dato: str | None = Form(None, max_length=30), id: uuid.UUID | None = Form(None)):
+    """`dato`: la foto es la prueba de ese dato o equipo. `id`: lo pone quien envía, para que repetir un envío cortado no duplique el archivo."""
+    previo = s.get(Documento, id) if id else None
+    if previo is not None:
+        if previo.proyecto_id != p.id:
+            raise HTTPException(409, "Ese identificador ya está usado.")
+        return vista(previo)
     if tipo not in archivos.SUBIDOS:
         raise m.ErrorMIC(f"Tipo de documento no admitido: «{tipo}».")
     tmp = archivos.carpeta_temporal(p)
     try:
-        d = archivos.guardar(s, p, recibir(archivo, tmp), tipo)
+        ruta = recibir(archivo, tmp)
+        nombre = None
+        if dato:  # las cámaras llaman igual a todas las fotos
+            if ruta.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp", ".heic", ".pdf"}:
+                raise m.ErrorMIC("La prueba de un dato debe ser una foto o un PDF.")
+            tipo, nombre = "Visita y fotos", archivos.nombre_seguro(f"{dato}_foto{ruta.suffix.lower()}")
+        d = archivos.guardar(s, p, ruta, tipo, nombre=nombre, dato=dato, id_=id)
         s.refresh(d)
         return vista(d)
     finally:

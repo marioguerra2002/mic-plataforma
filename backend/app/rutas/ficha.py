@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from ..esquemas import Aprobacion, Entrada
+from ..esquemas import Aprobacion, DatoAnadido, Entrada
 from ..servicios import fichas
 from .comun import BD, Escritura, Lectura
 from .documentos import vista
@@ -33,6 +33,14 @@ def cambiar(e: Entrada, p: Escritura, s: BD):
     fichas.aplicar_cambios(p, e.model_dump(exclude_none=True))
     s.flush()
     return salida(p)
+
+
+@r.post("/datos", status_code=201)
+def anadir(e: DatoAnadido, p: Escritura, s: BD):
+    """Un dato que no está en el catálogo."""
+    codigo = fichas.anadir_dato(p, e)
+    s.flush()
+    return {"codigo": codigo}
 
 
 @r.post("/revision")

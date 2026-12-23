@@ -9,7 +9,7 @@ import { limites, medidas } from './geometria'
 
 export type Punto3 = [number, number, number]
 export type NombreVista = 'iso' | 'planta' | 'frente' | 'lado'
-const COLOR = { transformador: '#6b8090', bomba: '#2a62ad', deposito: '#73a6cc' }
+const COLOR = { transformador: '#6b8090', bomba: '#2a62ad', deposito: '#73a6cc', obstaculo: '#a9a196' }
 const ELEGIDO = '#f0a020'
 const EJE = new Vector3(0, 1, 0) // los cilindros de three se crean a lo largo de Y
 

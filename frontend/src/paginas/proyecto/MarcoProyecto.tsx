@@ -1,4 +1,4 @@
-import { Box, ClipboardCheck, ClipboardList, FileText, FolderOpen, LayoutDashboard, PencilRuler } from 'lucide-react'
+import { Box, Calculator, ClipboardCheck, ClipboardList, FileText, FolderOpen, LayoutDashboard, PencilRuler, Ruler } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { useCatalogo, useProyecto } from '../../api/consultas'
@@ -7,8 +7,10 @@ import { Cargando, MensajeError } from '../../componentes/ui'
 const SECCIONES = [
   { a: '', texto: 'Resumen', icono: LayoutDashboard },
   { a: 'ficha', texto: 'Ficha maestra', icono: ClipboardList },
+  { a: 'visita', texto: 'Visita', icono: Ruler },
   { a: 'planos', texto: 'Planos', icono: PencilRuler },
   { a: '3d', texto: 'Modelo 3D', icono: Box },
+  { a: 'mediciones', texto: 'Mediciones', icono: Calculator },
   { a: 'memoria', texto: 'Memoria', icono: FileText },
   { a: 'auditoria', texto: 'Auditoría', icono: ClipboardCheck },
   { a: 'documentos', texto: 'Documentos', icono: FolderOpen },
@@ -28,8 +30,8 @@ export function Component() {
     if (nav && activo) nav.scrollLeft += activo.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - activo.offsetWidth) / 2
   }, [pathname, listo])
   const error = proyecto.error ?? catalogo.error
-  if (error) return <main className="pagina"><MensajeError error={error} /></main>
-  if (!proyecto.data || !catalogo.data) return <Cargando />
+  // Si se corta la conexión con la página ya abierta, se sigue trabajando con lo que hay.
+  if (!proyecto.data || !catalogo.data) return error ? <main className="pagina"><MensajeError error={error} /></main> : <Cargando />
   const p = proyecto.data
   return (
     <div className="proyecto">

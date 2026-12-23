@@ -4,6 +4,7 @@ import { useAccion, useCatalogo } from '../../api/consultas'
 import type { Dato, Discrepancia, Documento, Entrada, Ficha, Fuente, Norma } from '../../api/tipos'
 import { hoy, leerNumero, valor } from '../../componentes/formato'
 import { Campo, Modal } from '../../componentes/ui'
+import { Pruebas } from '../../componentes/Pruebas'
 import { ZonaArchivo } from '../../componentes/ZonaArchivo'
 
 interface Base { proyecto: string; ficha: Ficha; alCerrar: () => void }
@@ -83,6 +84,7 @@ export function ModalDato({ proyecto, ficha, dato, alCerrar }: Base & { dato: Da
         <Campo etiqueta="Dónde aparece" ayuda="Página, placa, foto o instrumento de medida."><input required={!d.fuente} value={d.origen} onChange={pon('origen')} /></Campo>
         <Campo etiqueta="Observaciones" ancho="todo"><textarea rows={2} value={d.observaciones} onChange={pon('observaciones')} /></Campo>
       </div>
+      <Pruebas proyecto={proyecto} dato={dato.id} />
       {cambia && (
         <>
           <fieldset className="opciones">
@@ -100,6 +102,39 @@ export function ModalDato({ proyecto, ficha, dato, alCerrar }: Base & { dato: Da
           )}
         </>
       )}
+    </Modal>
+  )
+}
+
+/** Un dato que no está en la lista. El identificador lo pone el servidor. */
+export function ModalDatoNuevo({ proyecto, ficha, grupos, alCerrar }: Base & { grupos: Record<string, string> }) {
+  const catalogo = useCatalogo().data!
+  const [d, setD] = useState({ grupo: 'GEOMETRIA', parametro: '', valor: '', unidad: '', estado: 'DOCUMENTADO', fuente: '', origen: '', fecha: hoy(), validado_por: '', observaciones: '' })
+  const conResponsable = catalogo.estados_con_responsable.includes(d.estado)
+  const guardar = useAccion(() => {
+    const { fuente, origen, valor: v, ...resto } = d
+    const doc = ficha.fuentes.find((f) => f.id === fuente)
+    return pedir(`/proyectos/${proyecto}/ficha/datos`, { metodo: 'POST', cuerpo: llenos({
+      ...resto, valor: leerNumero(v) ?? v.trim(), origen: [doc && `${doc.id} ${doc.documento}`, origen].filter(Boolean).join(', '), validado_por: conResponsable ? d.validado_por : '' }) })
+  }, { proyecto, hecho: 'Dato añadido' })
+  const pon = (k: keyof typeof d) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }))
+  return (
+    <Modal titulo="Añadir otro dato" descripcion="Para lo que no está en la lista. Queda en la ficha con su estado y su origen, como los demás." ancho="amplio" enviar="Añadir"
+      alCerrar={alCerrar} error={guardar.error} ocupado={guardar.isPending} alEnviar={() => guardar.mutate(undefined, { onSuccess: alCerrar })}>
+      <div className="campos">
+        <Campo etiqueta="Nombre del dato" ancho="todo"><input required autoFocus maxLength={300} value={d.parametro} onChange={pon('parametro')} placeholder="Ancho de la puerta" /></Campo>
+        <Campo etiqueta="Grupo"><select value={d.grupo} onChange={pon('grupo')}>{Object.entries(grupos).filter(([k]) => k !== 'CALCULO').map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Campo>
+        <Campo etiqueta="Valor"><input required value={d.valor} onChange={pon('valor')} /></Campo>
+        <Campo etiqueta="Unidad" ayuda="Vacía si es un texto."><input maxLength={20} value={d.unidad} onChange={pon('unidad')} /></Campo>
+        <Campo etiqueta="Estado" ayuda={catalogo.estados[d.estado]}>
+          <select value={d.estado} onChange={pon('estado')}>{Object.keys(catalogo.estados).filter((e) => e !== 'PENDIENTE' && e !== 'BLOQUEADO').map((e) => <option key={e} value={e}>{e.charAt(0) + e.slice(1).toLowerCase()}</option>)}</select>
+        </Campo>
+        {conResponsable && <Campo etiqueta="Técnico que lo decide"><input required value={d.validado_por} onChange={pon('validado_por')} /></Campo>}
+        <Campo etiqueta="Fecha del dato"><input type="date" required value={d.fecha} onChange={pon('fecha')} /></Campo>
+        <Campo etiqueta="Fuente"><select value={d.fuente} onChange={pon('fuente')}><option value="">Sin documento</option>{ficha.fuentes.map((f) => <option key={f.id} value={f.id}>{f.id} · {f.documento}</option>)}</select></Campo>
+        <Campo etiqueta="Dónde aparece" ayuda="Página, placa, foto o instrumento de medida."><input required={!d.fuente} maxLength={200} value={d.origen} onChange={pon('origen')} /></Campo>
+        <Campo etiqueta="Observaciones" ancho="todo"><textarea rows={2} maxLength={1000} value={d.observaciones} onChange={pon('observaciones')} /></Campo>
+      </div>
     </Modal>
   )
 }

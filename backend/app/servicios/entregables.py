@@ -10,7 +10,7 @@ from ..motor import PLANTILLA_MEMORIA, REGLAS
 from ..motor import auditoria as motor_auditoria
 from ..motor import memoria as motor_memoria
 from ..motor import mic_core as m
-from . import archivos, conversor, fichas, modelo3d, plano, planobase, red
+from . import archivos, conversor, fichas, mediciones, modelo3d, plano, planobase, red
 
 SECCIONES = {"objeto": "1. Objeto", "antecedentes": "2. Antecedentes", "instalacion_existente": "5. Instalación existente",
              "instalacion_proyectada": "6. Instalación proyectada", "bases_diseno": "7. Bases de diseño",
@@ -47,6 +47,19 @@ def generar_memoria(s: Session, p: Proyecto) -> Documento:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def huella_mediciones(p: Proyecto, f: dict) -> str:
+    return mediciones.huella(mediciones.lista(p, red.escena(p, f), f), f)
+
+
+def desactualizado(p: Proyecto, f: dict, d: Documento, h_mediciones=None) -> bool:
+    """Se generó con datos que han cambiado después."""
+    if not d.generado or not d.huella_ficha or d.tipo == "Auditoria":
+        return False
+    if d.tipo == "Mediciones":
+        return d.huella_ficha != (h_mediciones or huella_mediciones(p, f))
+    return d.huella_ficha != m.huella(f) or (d.red_version is not None and d.red_version != p.red_version)
+
+
 def auditar(s: Session, p: Proyecto, memoria: Documento | None, otros: list[Documento]) -> Auditoria:
     f = fichas.leer(p)
     a, tipos = motor_auditoria.Auditoria(f, REGLAS), set()
@@ -60,6 +73,9 @@ def auditar(s: Session, p: Proyecto, memoria: Documento | None, otros: list[Docu
     for tipo, d in lista:
         a.documento(tipo, archivos.ruta(d))
         tipos.add(tipo)
+        if tipo != "Memoria" and desactualizado(p, f, d):  # la memoria lo comprueba el motor
+            a.add("documento_desactualizado", "G4", d.nombre, "Los datos, el trazado o los precios han cambiado desde que se generó.",
+                  "Las cantidades pueden no coincidir con el resto del expediente.", f"Volver a generar {tipo.lower()}.")
     a.cerrar(tipos, False)
     n = archivos.siguiente_revision(s, p, "Auditoria")
     tmp = archivos.carpeta_temporal(p)
@@ -116,3 +132,20 @@ def generar_plano(s: Session, p: Proyecto, formatos: set[str], escala: int | Non
 
 def generar_modelo(s: Session, p: Proyecto, formatos: set[str]) -> list[Documento]:
     return _entregar(s, p, "Modelo3D", formatos, lambda esc, rot, destino, fs: modelo3d.generar(esc, destino, fs))
+
+
+def generar_mediciones(s: Session, p: Proyecto) -> Documento:
+    f, incs = fichas.situacion(p)
+    esc = red.escena(p, f)
+    med = mediciones.lista(p, esc, f)
+    borrador = fichas.es_borrador(incs) or bool(esc["faltan"])
+    n = archivos.siguiente_revision(s, p, "Mediciones")
+    tmp = archivos.carpeta_temporal(p)
+    try:
+        rot = red.rotulo(p, f, borrador, fichas.rev(n))
+        ruta = tmp / f"{p.codigo}_Mediciones_{fichas.rev(n)}.xlsx"
+        mediciones.escribir(med, rot, ruta)
+        return archivos.guardar(s, p, ruta, "Mediciones", generado=True, revision=n, huella=mediciones.huella(med, f), red_version=p.red_version,
+                                situacion=rot["situacion"])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

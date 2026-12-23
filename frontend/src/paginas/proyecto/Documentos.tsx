@@ -37,7 +37,7 @@ export function Component() {
               {documentos.data!.filter((d) => d.carpeta === c).map((d) => (
                 <tr key={d.id}>
                   <td className="linea-entera" style={{ width: '42%' }}><a href={urlDocumento(id, d.id)}>{d.nombre}</a></td>
-                  <td>{d.generado ? <>{d.situacion && <Estado>{d.situacion.split(':')[0]}</Estado>} {d.desactualizado && <Estado>Desactualizado</Estado>}</> : <span className="tenue">{d.tipo}</span>}</td>
+                  <td>{d.generado ? <>{d.situacion && <Estado>{d.situacion.split(':')[0]}</Estado>} {d.desactualizado && <Estado>Desactualizado</Estado>}</> : <span className="tenue">{d.tipo}{d.dato && `, prueba de ${d.dato}`}</span>}</td>
                   <td className="tenue sin-corte">{tamano(d.tamano)}</td>
                   <td className="tenue sin-corte">{fechaHora(d.creado)}</td>
                   <td className="derecha sin-corte">

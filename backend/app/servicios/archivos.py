@@ -15,7 +15,7 @@ from ..motor import mic_core as m
 CARPETAS = ["00_Encargo", "01_Datos_Recibidos", "02_Inspeccion", "03_Bases_Diseno", "04_Calculos", "05_Planos",
             "06_Memoria_y_Anexos", "07_Mediciones", "08_Revision_y_Emision", "09_Obra_y_Legalizacion", "10_Historico"]
 GENERADOS = {"FichaMaestra": "03_Bases_Diseno", "Memoria": "06_Memoria_y_Anexos", "Auditoria": "08_Revision_y_Emision",
-             "Plano": "05_Planos", "Modelo3D": "05_Planos"}
+             "Plano": "05_Planos", "Modelo3D": "05_Planos", "Mediciones": "07_Mediciones"}
 SUBIDOS = {"Presupuesto": "00_Encargo", "Plano recibido": "01_Datos_Recibidos", "Ficha técnica": "01_Datos_Recibidos",
            "Visita y fotos": "02_Inspeccion", "Anexo": "04_Calculos", "Plano": "05_Planos", "Memoria": "06_Memoria_y_Anexos",
            "Mediciones": "07_Mediciones", "Otro": "01_Datos_Recibidos"}
@@ -46,7 +46,7 @@ def siguiente_revision(s: Session, p: Proyecto, tipo: str) -> int:
 
 
 def guardar(s: Session, p: Proyecto, origen: Path, tipo: str, *, nombre: str | None = None, generado=False, revision=None,
-            huella=None, red_version=None, situacion=None) -> Documento:
+            huella=None, red_version=None, situacion=None, dato=None, id_=None) -> Documento:
     """Mueve el archivo a su sitio definitivo y lo registra. Un archivo guardado no se sobrescribe nunca."""
     nombre = nombre or origen.name
     existentes = set(s.scalars(select(Documento.nombre).where(Documento.proyecto_id == p.id, Documento.tipo == tipo)))
@@ -57,7 +57,7 @@ def guardar(s: Session, p: Proyecto, origen: Path, tipo: str, *, nombre: str | N
         nombre, n = f"{base.stem} ({n}){base.suffix}", n + 1
     with origen.open("rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
-    d = Documento(id=uuid.uuid4(), proyecto_id=p.id, tipo=tipo, nombre=nombre, revision=revision, generado=generado,
+    d = Documento(id=id_ or uuid.uuid4(), dato=dato, proyecto_id=p.id, tipo=tipo, nombre=nombre, revision=revision, generado=generado,
                   carpeta=(GENERADOS if generado else SUBIDOS)[tipo], tamano=origen.stat().st_size, sha256=sha,
                   huella_ficha=huella, red_version=red_version, situacion=situacion)
     destino = ruta(d)

@@ -10,6 +10,7 @@ from reportlab.lib.colors import HexColor
 from reportlab.pdfgen import canvas
 
 from ..motor import mic_core as m
+from .geometria import esquinas
 from .red import TIPOS_EQUIPO, TIPOS_NODO
 
 ESCALAS = [10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 500, 1000]
@@ -18,7 +19,7 @@ MARCO = (20, 10, 410, 287)
 COLUMNA = 300  # a la derecha: leyenda, notas y cajetín
 MM = 72 / 25.4
 # capa: (color de AutoCAD, color del PDF, grosor en mm)
-CAPAS = {"MIC-BASE": (8, "#a8b0b8", 0.13), "MIC-RECINTO": (7, "#1b232b", 0.5), "MIC-EQUIPOS": (30, "#9a5b13", 0.35),
+CAPAS = {"MIC-BASE": (8, "#a8b0b8", 0.13), "MIC-RECINTO": (7, "#1b232b", 0.5), "MIC-EQUIPOS": (30, "#9a5b13", 0.35), "MIC-OBSTACULOS": (9, "#5c6773", 0.35),
          "MIC-TUBERIA": (5, "#1f5fbf", 0.5), "MIC-NODOS": (1, "#b3261e", 0.25), "MIC-TEXTOS": (7, "#1b232b", 0.18),
          "MIC-COTAS": (8, "#5c6773", 0.18), "MIC-CAJETIN": (7, "#1b232b", 0.35)}
 
@@ -104,13 +105,6 @@ class LienzoDXF:
                                         "dimdec": 2, "dimdsep": ord(","), "dimtad": 1, "dimlfac": 1}).render()
 
 
-def contorno(e):
-    """Esquinas en planta de un equipo, girado alrededor de su centro."""
-    g = math.radians(e["giro"])
-    return [(e["x"] + sx * e["largo"] / 2 * math.cos(g) - sy * e["ancho"] / 2 * math.sin(g),
-             e["y"] + sx * e["largo"] / 2 * math.sin(g) + sy * e["ancho"] / 2 * math.cos(g)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-
-
 def con_medidas(e):
     return bool(e["largo"] and e["ancho"] and e["alto"])
 
@@ -118,7 +112,7 @@ def con_medidas(e):
 def limites(esc):
     pts = [(n["x"], n["y"]) for n in esc["nodos"]]
     for e in esc["equipos"]:
-        pts += contorno(e) if con_medidas(e) else [(e["x"], e["y"])]
+        pts += esquinas(e) if con_medidas(e) else [(e["x"], e["y"])]
     r = esc["recinto"]
     if r["largo"] and r["ancho"]:
         pts += [(0, 0), (r["largo"], r["ancho"])]
@@ -170,12 +164,17 @@ def dibujar_planta(z, esc, u, base=None):
         z.cota((0, 0), (r["largo"], 0), -12 * u, 2.5 * u)
         z.cota((0, 0), (0, r["ancho"]), -12 * u, 2.5 * u)
     for e in esc["equipos"]:
+        capa = "MIC-OBSTACULOS" if e["tipo"] == "obstaculo" else "MIC-EQUIPOS"
         if con_medidas(e):
             if e["tipo"] == "deposito":
-                z.circulo(e["x"], e["y"], e["largo"] / 2, "MIC-EQUIPOS")
+                z.circulo(e["x"], e["y"], e["largo"] / 2, capa)
             else:
-                z.polilinea(contorno(e), "MIC-EQUIPOS", True)
-        z.texto(e["x"], e["y"] - 1.2 * u, e["etiqueta"], 2.5 * u, "MIC-EQUIPOS", "cen", negrita=True)
+                q = esquinas(e)
+                z.polilinea(q, capa, True)
+                if e["tipo"] == "obstaculo":  # aspa: no es parte de la instalación
+                    z.polilinea([q[0], q[2]], capa)
+                    z.polilinea([q[1], q[3]], capa)
+        z.texto(e["x"], e["y"] - 1.2 * u, e["etiqueta"], 2.5 * u, capa, "cen", negrita=True)
     nodos = {n["id"]: n for n in esc["nodos"]}
     verticales = {}
     for t in esc["tramos"]:
@@ -244,7 +243,8 @@ def leyenda(z, esc):
             simbolo(z, tipo, x + 4, y + 0.8, 1)
             z.texto(x + 12, y, TIPOS_NODO[tipo], 2.3)
             y -= 7
-    for s, capa, usa in (("Tubería", "MIC-TUBERIA", esc["tramos"]), ("Equipo", "MIC-EQUIPOS", esc["equipos"])):
+    for s, capa, usa in (("Tubería", "MIC-TUBERIA", esc["tramos"]), ("Equipo", "MIC-EQUIPOS", any(e["tipo"] != "obstaculo" for e in esc["equipos"])),
+                          ("Obstáculo", "MIC-OBSTACULOS", any(e["tipo"] == "obstaculo" for e in esc["equipos"]))):
         if usa:
             z.polilinea([(x, y + 0.8), (x + 8, y + 0.8)], capa)
             z.texto(x + 12, y, s, 2.3)
@@ -265,13 +265,19 @@ def tablas(esc):
     """Tablas del plano: (título, cabecera, filas, anchos en mm)."""
     f = m.formatear
     et = {n["id"]: n["etiqueta"] for n in esc["nodos"]}
-    return [("Tramos", ["Tramo", "Desde", "Hasta", "DN (mm)", "Ø ext. (mm)", "Longitud (m)", "Material"],
+    accesorios = [[et[n["id"]], s] for n in esc["nodos"] for s in esc["accesorios"].get(n["id"], [])]
+    separaciones = [[s["a"], s["b"], "" if s["plano"] is None else f(s["plano"]), "" if s["medida"] is None else f(s["medida"])] for s in esc["separaciones"]]
+    todas = [("Tramos", ["Tramo", "Desde", "Hasta", "DN (mm)", "Ø ext. (mm)", "Longitud (m)", "Material"],
              [[t["etiqueta"], et[t["desde"]], et[t["hasta"]], str(t["dn"]), f(t["exterior"]), f(t["longitud"]), t["material"] or "Sin indicar"] for t in esc["tramos"]],
              [18, 18, 18, 17, 20, 22, 22]),
             ("Nodos", ["Nodo", "Tipo", "X (m)", "Y (m)", "Altura (m)"],
              [[n["etiqueta"], TIPOS_NODO[n["tipo"]], f(n["x"]), f(n["y"]), f(n["z"])] for n in esc["nodos"]], [18, 26, 18, 18, 22]),
-            ("Equipos", ["Equipo", "Tipo", "Largo (m)", "Ancho (m)", "Alto (m)"],
-             [[e["etiqueta"], TIPOS_EQUIPO[e["tipo"]], *(f(e[k]) or "Falta" for k in ("largo", "ancho", "alto"))] for e in esc["equipos"]], [22, 26, 18, 18, 18])]
+            ("Equipos", ["Equipo", "Tipo", "Largo (m)", "Ancho (m)", "Alto (m)", "Descripción"],
+             [[e["etiqueta"], TIPOS_EQUIPO[e["tipo"]], *(f(e[k]) or "Falta" for k in ("largo", "ancho", "alto")), partir(e["descripcion"] or "", 28)[0]] for e in esc["equipos"]],
+             [22, 24, 18, 18, 16, 37]),
+             ("Accesorios deducidos del trazado", ["Punto", "Accesorio"], accesorios, [22, 100]),
+             ("Separaciones en planta", ["Entre", "Y", "En el plano (m)", "Medida (m)"], separaciones, [30, 42, 28, 28])]
+    return [t for t in todas if t[2] or t[0] in ("Tramos", "Nodos", "Equipos")]
 
 
 def hojas_tablas(esc):

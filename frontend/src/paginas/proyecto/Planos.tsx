@@ -1,7 +1,7 @@
 import '../../estilos/editor.css'
-import { Circle, Database, FileDown, Image, MousePointer2, Orbit, PenLine, PlugZap, ShowerHead, SquareDot, Torus, Zap } from 'lucide-react'
+import { Circle, Database, FileDown, Image, MousePointer2, Orbit, OctagonX, PenLine, PlugZap, ScanSearch, ShowerHead, SquareDot, Torus, Zap } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { pedir } from '../../api/cliente'
 import { useCatalogo, useGeometriaBase } from '../../api/consultas'
 import type { Documento } from '../../api/tipos'
@@ -24,6 +24,7 @@ const HERRAMIENTAS: { id: Herramienta; nombre: string; icono: typeof Circle; pis
   { id: 'transformador', nombre: 'Transformador', icono: Zap, pista: 'Pulsa donde va el centro del transformador.' },
   { id: 'bomba', nombre: 'Bomba', icono: Orbit, pista: 'Pulsa donde va el centro de la bomba.' },
   { id: 'deposito', nombre: 'Depósito', icono: Database, pista: 'Pulsa donde va el centro del depósito.' },
+  { id: 'obstaculo', nombre: 'Obstáculo', icono: OctagonX, pista: 'Pulsa donde va el centro del pilar, el cuadro o lo que estorbe.' },
 ]
 const FORMATOS = [
   { id: 'pdf', nombre: 'PDF', uso: 'A3 a escala, para imprimir o enviar' },
@@ -47,7 +48,7 @@ export function Component() {
   if (!escena.data || !lista) return <Cargando />
   const activa = HERRAMIENTAS.find((h) => h.id === herramienta)!
   const cerrar = () => setModal(null)
-  const conAltura = !['seleccionar', 'transformador', 'bomba', 'deposito'].includes(herramienta)
+  const conAltura = !['seleccionar', 'transformador', 'bomba', 'deposito', 'obstaculo'].includes(herramienta)
 
   return (
     <main className="editor">
@@ -71,6 +72,7 @@ export function Component() {
         )}
         <div className="hueco" />
         <button type="button" className="herramienta" onClick={() => setModal('fondo')}><Image size={17} aria-hidden /> Plano de fondo</button>
+        <Link className="herramienta" to={`/proyectos/${id}/lectura`}><ScanSearch size={17} aria-hidden /> Leer plano con IA</Link>
         <BarraRed id={id} guardar={guardar} />
         <Boton tono="principal" icono={<FileDown size={16} />} onClick={() => setModal('generar')}>Generar plano</Boton>
       </div>
@@ -89,7 +91,7 @@ export function Component() {
       <Propiedades proyecto={id} escena={escena.data} />
       {modal === 'fondo' && <ModalFondo id={id} base={escena.data.base} alCerrar={cerrar} />}
       {modal === 'generar' && (
-        <ModalGenerar id={id} titulo="Generar plano" descripcion="Planta con cotas y cajetín, y tablas de tramos, nodos y equipos." formatos={FORMATOS} guardar={guardar} alCerrar={cerrar}
+        <ModalGenerar id={id} titulo="Generar plano" descripcion="Planta con cotas y cajetín, y tablas de tramos, accesorios, nodos y equipos." formatos={FORMATOS} guardar={guardar} alCerrar={cerrar}
           crear={(formatos) => pedir<Documento[]>(`/proyectos/${id}/plano`, { metodo: 'POST', cuerpo: { formatos, escala: escala ? Number(escala) : null } })}>
           <Campo etiqueta="Escala">
             <select value={escala} onChange={(e) => setEscala(e.target.value)}>

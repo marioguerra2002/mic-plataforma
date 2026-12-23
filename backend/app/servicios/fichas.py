@@ -26,6 +26,8 @@ TABLAS = {
     "cambios": (Cambio, {"Revisión": "revision", "Fecha": "fecha", "Dato": "dato", "Antes": "antes", "Después": "despues", "Motivo": "motivo",
                          "Decidido por": "decidido_por"}),
 }
+PREFIJOS = {"IDENTIFICACION": "IDE", "GEOMETRIA": "GEO", "TRANSFORMADORES": "PCI", "EXISTENTE": "PCI", "BOMBEO": "PCI", "DISENO": "DIS",
+            "DOCUMENTOS": "DOC"}
 FECHAS = {"fecha", "fecha_validacion", "fecha_consulta"}
 VALORES = {"valor", "valor_a", "valor_b"}
 
@@ -128,6 +130,36 @@ def aplicar_cambios(p: Proyecto, entrada: dict) -> None:
     escribir(p, f)
     p.ficha_revision, p.ficha_cerrada, p.ficha_estado = n, False, "EN ELABORACIÓN"
     p.aprobado_por = p.fecha_aprobacion = None
+
+
+def fuente(f: dict, nombre: str, tipo: str, fecha: dt.date, archivo: str) -> tuple[str, list[dict]]:
+    """Código de una fuente y lo que hay que añadir a la entrada para registrarla, si aún no lo está."""
+    for x in f["fuentes"]:
+        if x["Documento"] == nombre:
+            return x["ID"], []
+    n = max([int(x["ID"][4:]) for x in f["fuentes"] if str(x["ID"]).startswith("FTE-") and str(x["ID"])[4:].isdigit()], default=0) + 1
+    return f"FTE-{n:03d}", [{"id": f"FTE-{n:03d}", "documento": nombre, "tipo": tipo, "fecha": fecha.isoformat(), "archivo": archivo}]
+
+
+def codigo_nuevo(p: Proyecto, grupo: str, parametro: str) -> tuple[str, bool]:
+    """Identificador para un dato que no está en el catálogo, y si ya existía con ese nombre. Van del 501 en adelante, para no chocar con el catálogo."""
+    prefijo = PREFIJOS[grupo]
+    for d in p.datos:
+        if d.grupo == grupo and (d.parametro or "").casefold() == parametro.casefold():
+            return d.codigo, True
+    n = max([int(d.codigo[4:7]) for d in p.datos if d.codigo.startswith(prefijo) and d.codigo[4:7] > "500"], default=500) + 1
+    if n > 999:
+        raise m.ErrorMIC("No quedan identificadores libres en este grupo.")
+    return f"{prefijo}-{n}", False
+
+
+def anadir_dato(p: Proyecto, e) -> str:
+    codigo, existe = codigo_nuevo(p, e.grupo, e.parametro)
+    if existe:
+        raise m.ErrorMIC(f"Ya hay un dato con ese nombre: {codigo}. Ábrelo en la lista para cambiarlo.")
+    aplicar_cambios(p, {"motivo": "Dato añadido", "datos": [{"id": codigo, **e.model_dump(mode="json", exclude_none=True),
+                                                             **({"fecha_validacion": dt.date.today().isoformat()} if e.validado_por else {})}]})
+    return codigo
 
 
 def cerrar_revision(s: Session, p: Proyecto) -> Documento:

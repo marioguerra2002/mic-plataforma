@@ -3,7 +3,7 @@ import type { Equipo, Red } from '../api/tipos'
 import { conAnillo, conTramo, crearNodo, distancia, medidas, partirTramo, siguienteEtiqueta, sinElemento } from './geometria'
 
 const vacia: Red = { nodos: [], tramos: [], equipos: [] }
-const trafo: Equipo = { id: 'e', etiqueta: 'TR-1', tipo: 'transformador', referencia: 'T1', x: 5, y: 4, z: 0, giro: 0, largo: null, ancho: null, alto: null }
+const trafo: Equipo = { id: 'e', etiqueta: 'TR-1', tipo: 'transformador', referencia: 'T1', x: 5, y: 4, z: 0, giro: 0, largo: null, ancho: null, alto: null, descripcion: null }
 const m = { largo: 2, ancho: 1, alto: 2 }
 
 function dosNodos() {
