@@ -7,3 +7,6 @@ bin/
 obj/
 .env
 .DS_Store
+.venv/
+backend/datos/
+copia/

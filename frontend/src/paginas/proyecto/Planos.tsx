@@ -51,15 +51,9 @@ export function Component() {
 
   return (
     <main className="editor">
-      <div className="editor-barra" role="toolbar" aria-label="Herramientas de dibujo">
-        {HERRAMIENTAS.map(({ id: h, nombre, icono: Icono }) => (
-          <button key={h} type="button" className="herramienta" title={nombre} aria-label={nombre} aria-pressed={h === herramienta} onClick={() => setHerramienta(h)}>
-            <Icono size={17} aria-hidden />{h === herramienta && <span>{nombre}</span>}
-          </button>
-        ))}
+      <div className="editor-barra" role="toolbar" aria-label="Opciones del plano">
         {conAltura && (
           <>
-            <hr />
             <label className="en-linea">Altura (m)
               <input inputMode="decimal" value={altura} onChange={(e) => setAltura(e.target.value)} onBlur={() => leerNumero(altura) === null && setAltura('0')} />
             </label>
@@ -83,6 +77,13 @@ export function Component() {
       <div style={{ position: 'relative', display: 'grid', minHeight: 0 }}>
         <Lienzo escena={escena.data} geometria={geometria.data} herramienta={herramienta} alTerminar={terminar} altura={leerNumero(altura) ?? 0}
           alCambiarAltura={(z) => setAltura(valor(z))} recto={recto} />
+        <div className="paleta" role="toolbar" aria-label="Herramientas de dibujo" aria-orientation="vertical">
+          {HERRAMIENTAS.map(({ id: h, nombre, icono: Icono }) => (
+            <button key={h} type="button" className="herramienta" title={nombre} aria-label={nombre} aria-pressed={h === herramienta} onClick={() => setHerramienta(h)}>
+              <Icono size={17} aria-hidden /><span>{nombre}</span>
+            </button>
+          ))}
+        </div>
         {activa.pista && <div className="lienzo-pista">{activa.pista}</div>}
       </div>
       <Propiedades proyecto={id} escena={escena.data} />

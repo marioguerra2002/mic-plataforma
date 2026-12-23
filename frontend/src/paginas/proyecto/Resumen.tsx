@@ -49,7 +49,7 @@ export function Component() {
           <div className="dos-columnas">
             <section className="panel">
               <div className="panel-cabecera">
-                <h2>{criticas.length ? `${criticas.length} asuntos impiden emitir` : 'Nada impide emitir desde la ficha'}</h2>
+                <h2>{!criticas.length ? 'Nada impide emitir desde la ficha' : p.criticas ? `${p.criticas} ${p.criticas === 1 ? 'asunto crítico' : 'asuntos críticos'} sin cerrar` : 'Solo falta la aprobación'}</h2>
                 <Link to="ficha">Abrir la ficha</Link>
               </div>
               {criticas.length ? <ListaIncidencias lista={criticas} /> : <Vacio titulo="Sin fallos críticos"><p>Genera la memoria y pasa la auditoría antes de emitir.</p></Vacio>}

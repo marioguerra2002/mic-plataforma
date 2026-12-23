@@ -35,7 +35,8 @@ export function Lienzo({ escena, geometria, herramienta, alTerminar, altura, alC
   const encajar = () => {
     const l = limites(useRed.getState().red, escena.recinto, escena.transformadores)
     const { clientWidth: w, clientHeight: h } = svg.current!
-    const k = acotar(Math.min((w - 90) / Math.max(l.x1 - l.x0, 1), (h - 90) / Math.max(l.y1 - l.y0, 1)), 0.5, 400)
+    const margen = w > 700 ? 175 : 60 // deja libre la paleta de herramientas
+    const k = acotar(Math.min((w - 2 * margen) / Math.max(l.x1 - l.x0, 1), (h - 110) / Math.max(l.y1 - l.y0, 1)), 0.5, 400)
     setVista({ cx: (l.x0 + l.x1) / 2, cy: (l.y0 + l.y1) / 2, k })
   }
   useEffect(() => {
@@ -286,8 +287,8 @@ export function Lienzo({ escena, geometria, herramienta, alTerminar, altura, alC
           const [x1, y1, x2, y2] = [X(a.x), Y(a.y), X(c.x), Y(c.y)]
           const largo = Math.hypot(x2 - x1, y2 - y1)
           let g = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI
-          if (g > 90) g -= 180
-          else if (g <= -90) g += 180
+          if (g >= 90) g -= 180 // siempre legible: de izquierda a derecha o de abajo arriba
+          else if (g < -90) g += 180
           return (
             <g key={x.id} className={`tramo ${x.id === seleccion ? 'elegido' : ''}`}>
               {largo < 2 ? <circle cx={x1} cy={y1} r={9} /> : <line x1={x1} y1={y1} x2={x2} y2={y2} />}
@@ -322,7 +323,7 @@ function SimboloNodo({ n, x, y, elegido, texto }: { n: Nodo; x: number; y: numbe
       {n.tipo === 'union' && <circle r={3.2} />}
       {n.tipo === 'valvula' && <path className="hueco" d="M-9 -6V6L9 -6V6Z" />}
       {n.tipo === 'suministro' && <><rect className="hueco" x={-8} y={-8} width={16} height={16} /><circle r={3.5} /></>}
-      {(elegido || (texto && n.tipo !== 'union')) && <text x={9} y={-11}>{n.etiqueta}</text>}
+      {(elegido || (texto && n.tipo !== 'union')) && <text x={7} y={-21}>{n.etiqueta}</text>}
     </g>
   )
 }

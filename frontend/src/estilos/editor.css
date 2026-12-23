@@ -40,6 +40,8 @@
 .lienzo .guia line { stroke: var(--azul); stroke-width: 2px; stroke-dasharray: 6 5; }
 .lienzo .guia text { fill: var(--azul-osc); font-weight: 600; }
 .lienzo .puntero { fill: none; stroke: var(--azul); stroke-width: 1.5px; pointer-events: none; }
+.paleta { position: absolute; left: 0.8rem; top: 0.8rem; display: grid; gap: 1px; padding: 4px; background: var(--papel); border: 1px solid var(--linea); border-radius: 9px; }
+.paleta .herramienta { justify-content: flex-start; padding-right: 0.8rem; }
 .lienzo-zoom { position: absolute; left: 0.8rem; bottom: 0.8rem; display: grid; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); font-size: 1.1rem; }
 .lienzo-posicion { position: absolute; left: 4rem; bottom: 0.9rem; padding: 0.1rem 0.5rem; border-radius: 5px; background: rgb(255 255 255 / 0.9); color: var(--tinta-2); font-size: 0.85rem; pointer-events: none; }
 .lienzo-pista { position: absolute; top: 0.8rem; left: 50%; transform: translateX(-50%); max-width: calc(100% - 1.6rem); padding: 0.3rem 0.8rem; border-radius: var(--radio); background: #22303d; color: #fff; font-size: 0.9rem; pointer-events: none; text-align: center; }
@@ -52,7 +54,14 @@
   .editor { height: calc(100dvh - var(--cabecera) - 92px); min-height: 480px; }
 }
 @media (max-width: 860px) {
+  .editor-barra { flex-wrap: wrap; }
+  .editor-barra .hueco { display: none; }
   .editor { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
   .propiedades { border-left: 0; border-top: 1px solid var(--linea); max-height: 38dvh; }
-  .herramienta span { display: none; }
+  .paleta { left: 0.5rem; top: 0.5rem; }
+  .paleta .herramienta { padding: 0 0.5rem; }
+  .paleta span { display: none; }
+  .lienzo-pista { left: 3.6rem; right: 0.5rem; transform: none; max-width: none; }
+  .lienzo-zoom { left: auto; right: 0.6rem; }
+  .lienzo-posicion { display: none; }
 }

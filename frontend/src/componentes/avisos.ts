@@ -11,6 +11,6 @@ export function quitarAviso(id: number) {
 
 export function avisar(texto: string, tipo: Aviso['tipo'] = 'info') {
   const id = siguiente++
-  useAvisos.setState((s) => ({ lista: [...s.lista.slice(-2), { id, texto, tipo }] }))
+  useAvisos.setState((s) => ({ lista: [...s.lista.filter((a) => a.tipo === 'error').slice(-2), { id, texto, tipo }] }))
   setTimeout(() => quitarAviso(id), tipo === 'error' ? 9000 : 4000)
 }

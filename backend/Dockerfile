@@ -1,5 +1,10 @@
-FROM python:3.13-slim
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+FROM ubuntu:24.04
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH=/entorno/bin:$PATH
+# libgl1 la necesita la biblioteca de sólidos 3D (OpenCASCADE), aunque no se abra ninguna ventana.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 python3-venv libgl1 \
+  && rm -rf /var/lib/apt/lists/* \
+  && python3 -m venv /entorno
 WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

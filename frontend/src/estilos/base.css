@@ -42,7 +42,7 @@ small { font-size: 0.85rem; }
 .cabecera-empresa { color: var(--tinta-3); font-size: 0.87rem; }
 .progreso { position: absolute; left: 0; bottom: -1px; height: 2px; width: 30%; background: var(--azul); animation: avanza 1s ease-in-out infinite; }
 @keyframes avanza { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-.pagina { max-width: 1240px; margin: 0 auto; padding: 1.75rem 1.25rem 4rem; }
+.pagina { width: 100%; max-width: 1240px; margin: 0 auto; padding: 1.75rem 1.25rem 4rem; }
 .titular { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.9rem 1.5rem; margin-bottom: 1.4rem; }
 .titular p { color: var(--tinta-2); max-width: 68ch; margin-top: 0.25rem; }
 .acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
@@ -140,7 +140,7 @@ input::placeholder, textarea::placeholder { color: var(--tinta-3); }
 .panel { background: var(--papel); border: 1px solid var(--linea); border-radius: 10px; }
 .panel-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; padding: 0.8rem 1.1rem; border-bottom: 1px solid var(--linea); }
 .panel-cuerpo { padding: 1.1rem; }
-.pila { display: grid; gap: 1.1rem; min-width: 0; }
+.pila { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; min-width: 0; }
 .pestanas { display: flex; gap: 1.3rem; overflow-x: auto; border-bottom: 1px solid var(--linea); margin-bottom: 1.1rem; scrollbar-width: none; }
 .pestanas button { padding: 0.5rem 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--tinta-2); cursor: pointer; white-space: nowrap; display: flex; gap: 0.4rem; align-items: center; }
 .pestanas button:hover { color: var(--tinta); }
@@ -186,7 +186,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .etapas .hecha button { border-color: #8fb0d0; }
 .etapas .actual button { border-color: var(--azul); color: var(--azul-osc); font-weight: 600; }
 .dos-columnas { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.1rem; align-items: start; }
-.ficha-resumen { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem 1.2rem; }
+.ficha-resumen { display: grid; grid-template-columns: fit-content(42%) minmax(0, 1fr); gap: 0.5rem 1.2rem; }
 .ficha-resumen dt { color: var(--tinta-2); }
 .ficha-resumen dd { overflow-wrap: anywhere; }
 
