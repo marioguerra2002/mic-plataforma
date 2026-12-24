@@ -75,7 +75,7 @@ Los archivos que se subieran después de la copia siguen en el disco, pero la we
 - **Planos:** se dibujan tubos, boquillas, válvulas y equipos sobre el recinto, con un DXF o DWG de fondo si se quiere. Se descargan en PDF a escala, DXF y DWG.
 - **Modelo 3D:** se genera con los mismos datos. Se puede girar, medir y seleccionar elementos para cambiarlos. Se descarga en STEP y otros formatos.
 - **Mediciones:** las cantidades de tubería, accesorios, boquillas y equipos salen del plano. Los precios los pone el técnico, con su origen. Se descargan en Excel.
-- **Normativa vigilada:** consulta en el BOE las normas de la lista y avisa en los proyectos que las usan cuando cambian o dejan de estar vigentes. No modifica la matriz normativa.
+- **Normativa:** cada proyecto tiene la suya en el menú «Normativa». El botón «Normativa BOE», siempre arriba, lleva a la vigilancia: consulta en el BOE las normas de la lista y avisa en los proyectos que las usan cuando cambian o dejan de estar vigentes. No modifica la matriz normativa.
 - **Memoria y auditoría:** el Word sale de la plantilla y los datos; la auditoría compara con la ficha los documentos y el número de boquillas y transformadores del plano.
 - **Revisión de la memoria con IA (desactivada):** señala contradicciones, explicaciones incompletas, frases confusas y texto que no encaja, para aceptar o descartar cada propuesta.
 

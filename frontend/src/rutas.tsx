@@ -24,6 +24,7 @@ export const rutas: RouteObject[] = [
             children: [
               { index: true, lazy: () => import('./paginas/proyecto/Resumen') },
               { path: 'ficha', lazy: () => import('./paginas/proyecto/Ficha') },
+              { path: 'normativa', lazy: () => import('./paginas/proyecto/Normas') },
               { path: 'visita', lazy: () => import('./paginas/proyecto/Visita') },
               { path: 'planos', lazy: () => import('./paginas/proyecto/Planos') },
               { path: '3d', lazy: () => import('./paginas/proyecto/Modelo3D') },

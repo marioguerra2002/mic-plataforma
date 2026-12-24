@@ -17,6 +17,8 @@ export function Component() {
   const comprobar = useAccion(() => pedir<Resultado>('/normativa/comprobar', { metodo: 'POST' }), { fallo: 'aviso', normativa: true })
   if (!q.data) return q.error ? <main className="pagina"><MensajeError error={q.error} /></main> : <Cargando />
   const p = q.data
+  const conAviso = (n: NormaVigilada) => n.usos.some((u) => u.aviso)
+  const normas = [...p.normas].sort((a, b) => Number(conAviso(b)) - Number(conAviso(a)))
   const alComprobar = (r: Resultado) => {
     if (r.fallidas) avisar(r.comprobadas ? `No se han podido consultar ${r.fallidas} normas.` : 'No se ha podido consultar el BOE.', 'error')
     else avisar(r.cambiadas ? `Normas con cambios: ${r.cambiadas}` : 'Consultado. No hay cambios.')
@@ -25,8 +27,8 @@ export function Component() {
     <main className="pagina">
       <div className="titular">
         <div>
-          <h1>Normativa vigilada</h1>
-          <p>{p.dias ? `Se consulta en el BOE cada ${p.dias} días${p.proxima ? `. Próxima consulta: ${fecha(p.proxima)}` : ''}.` : 'La consulta automática está desactivada.'} Que una norma aplique o no lo decide el técnico en cada proyecto.</p>
+          <h1>Normativa BOE</h1>
+          <p>{p.dias ? `Se consulta en el BOE cada ${p.dias} días${p.proxima ? `. Próxima consulta: ${fecha(p.proxima)}` : ''}.` : 'La consulta automática está desactivada.'} Las normas que aplican a cada proyecto están dentro del proyecto, en «Normativa».</p>
         </div>
         <div className="acciones">
           <Boton icono={<Plus size={16} />} onClick={() => setAnadir(true)}>Vigilar otra</Boton>
@@ -36,7 +38,7 @@ export function Component() {
       <div className="pila">
         <div className="mensaje">Solo se vigila el BOE. Las normas UNE y NFPA, y lo que publique el Boletín Oficial de Canarias, hay que comprobarlos a mano.</div>
         {!p.normas.length && <section className="panel"><Vacio titulo="No se vigila ninguna norma"><p>Añade las que uses con su identificador del BOE.</p></Vacio></section>}
-        {p.normas.map((n) => (
+        {normas.map((n) => (
           <section key={n.id} className="panel">
             <div className="panel-cabecera">
               <h2 className="norma-titulo">{n.titulo}</h2>
@@ -57,7 +59,7 @@ export function Component() {
                 </details>
               )}
               {n.usos.length > 0
-                ? <ul className="usos">{n.usos.map((u) => <li key={`${u.proyecto}-${u.norma}`}><Link to={`/proyectos/${u.proyecto}/ficha?ver=normativa`}>{u.codigo}, {u.norma}</Link>{u.aviso && <span className="texto-aviso">{u.aviso}</span>}</li>)}</ul>
+                ? <ul className="usos">{n.usos.map((u) => <li key={`${u.proyecto}-${u.norma}`}><Link to={`/proyectos/${u.proyecto}/normativa`}>{u.codigo}, {u.norma}</Link>{u.aviso && <span className="texto-aviso">{u.aviso}</span>}</li>)}</ul>
                 : <p className="tenue">Ningún proyecto la tiene en su matriz.</p>}
             </div>
           </section>

@@ -1,12 +1,13 @@
-import { Box, Calculator, ClipboardCheck, ClipboardList, FileText, FolderOpen, LayoutDashboard, PencilRuler, Ruler } from 'lucide-react'
+import { Box, Calculator, ClipboardCheck, ClipboardList, FileText, FolderOpen, LayoutDashboard, PencilRuler, Ruler, Scale } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useParams } from 'react-router'
-import { useCatalogo, useProyecto } from '../../api/consultas'
+import { useCatalogo, useNormativa, useProyecto } from '../../api/consultas'
 import { Cargando, MensajeError } from '../../componentes/ui'
 
 const SECCIONES = [
   { a: '', texto: 'Resumen', icono: LayoutDashboard },
   { a: 'ficha', texto: 'Ficha maestra', icono: ClipboardList },
+  { a: 'normativa', texto: 'Normativa', icono: Scale },
   { a: 'visita', texto: 'Visita', icono: Ruler },
   { a: 'planos', texto: 'Planos', icono: PencilRuler },
   { a: '3d', texto: 'Modelo 3D', icono: Box },
@@ -20,6 +21,7 @@ export function Component() {
   const id = useParams().id!
   const proyecto = useProyecto(id)
   const catalogo = useCatalogo()
+  const cambiosBoe = useNormativa().data?.normas.flatMap((n) => n.usos).filter((u) => u.proyecto === id && u.aviso).length ?? 0
   const menu = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   const listo = !!proyecto.data && !!catalogo.data
@@ -44,6 +46,7 @@ export function Component() {
               <NavLink key={a} to={a} end={a === ''}>
                 <Icono size={17} aria-hidden /> {texto}
                 {a === 'ficha' && p.criticas > 0 && <span className="cuenta" title="Datos críticos sin cerrar">{p.criticas}</span>}
+                {a === 'normativa' && cambiosBoe > 0 && <span className="cuenta" title="Normas con cambios que revisar">{cambiosBoe}</span>}
               </NavLink>
             ))}
           </nav>

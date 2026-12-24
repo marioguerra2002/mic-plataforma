@@ -1,27 +1,27 @@
 import { Check, Plus, Save, Upload } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useCatalogo, useFicha } from '../../api/consultas'
-import type { Dato, Discrepancia, Fuente, Norma } from '../../api/tipos'
+import type { Dato, Discrepancia, Fuente } from '../../api/tipos'
 import { conUnidad, fecha, valor } from '../../componentes/formato'
 import { ModalImportarDatos } from '../../componentes/ImportarDatos'
 import { ListaIncidencias } from '../../componentes/Incidencias'
 import { Boton, Cargando, Estado, MensajeError, Pestanas, Vacio } from '../../componentes/ui'
-import { ModalAprobar, ModalDato, ModalDatoNuevo, ModalDiscrepancia, ModalFuente, ModalNorma, ModalRevision } from './ModalesFicha'
+import { ModalAprobar, ModalDato, ModalDatoNuevo, ModalDiscrepancia, ModalFuente, ModalRevision } from './ModalesFicha'
 
 const GRUPOS: Record<string, string> = {
   IDENTIFICACION: 'Identificación', GEOMETRIA: 'Recinto y medidas', TRANSFORMADORES: 'Transformadores', EXISTENTE: 'Instalación existente',
   BOMBEO: 'Bomba y depósito', DISENO: 'Diseño', CALCULO: 'Resultados de cálculo', DOCUMENTOS: 'Documentación',
 }
 type Abierto =
-  | { m: 'dato'; dato: Dato } | { m: 'discrepancia'; d: Discrepancia } | { m: 'fuente'; f?: Fuente } | { m: 'norma'; n?: Norma }
+  | { m: 'dato'; dato: Dato } | { m: 'discrepancia'; d: Discrepancia } | { m: 'fuente'; f?: Fuente }
   | { m: 'nuevo' } | { m: 'importar' } | { m: 'aprobar' } | { m: 'revision' }
 
 export function Component() {
   const id = useParams().id!
   const ficha = useFicha(id)
   const catalogo = useCatalogo().data!
-  const [pestana, setPestana] = useState<'datos' | 'pendientes' | 'discrepancias' | 'normativa' | 'fuentes' | 'cambios'>(useSearchParams()[0].get('ver') === 'normativa' ? 'normativa' : 'datos')
+  const [pestana, setPestana] = useState<'datos' | 'pendientes' | 'discrepancias' | 'fuentes' | 'cambios'>('datos')
   const [abierto, setAbierto] = useState<Abierto | null>(null)
   const [busqueda, setBusqueda] = useState('')
   const [soloPendientes, setSoloPendientes] = useState(false)
@@ -65,7 +65,7 @@ export function Component() {
       </div>
       <Pestanas activa={pestana} alCambiar={setPestana} opciones={[
         { id: 'datos', texto: 'Datos' }, { id: 'pendientes', texto: 'Qué falta', cuenta: criticas }, { id: 'discrepancias', texto: 'Contradicciones', cuenta: abiertas.length },
-        { id: 'normativa', texto: 'Normativa', cuenta: f.normativa.filter((n) => n.aviso).length }, { id: 'fuentes', texto: 'Fuentes' }, { id: 'cambios', texto: 'Historial' }]} />
+        { id: 'fuentes', texto: 'Fuentes' }, { id: 'cambios', texto: 'Historial' }]} />
 
       {pestana === 'datos' && (
         <div className="pila">
@@ -136,28 +136,6 @@ export function Component() {
         </section>
       )}
 
-      {pestana === 'normativa' && (
-        <section className="panel">
-          <div className="panel-cabecera"><h2>Matriz normativa</h2><div className="acciones"><Link to="/normativa">Normas vigiladas</Link><Boton icono={<Plus size={15} />} onClick={() => setAbierto({ m: 'norma' })}>Añadir norma</Boton></div></div>
-          {!f.normativa.length && <Vacio titulo="Sin normas todavía"><p>El técnico indica qué normas aplican, con su edición y apartado, y la evidencia de que se cumplen.</p></Vacio>}
-          {f.normativa.length > 0 && (
-            <table className="apilable">
-              <thead><tr><th>ID</th><th>Norma</th><th>Requisito</th><th>Evidencia</th><th>Aplica</th><th>Verificación</th><th>En el BOE</th></tr></thead>
-              <tbody>
-                {f.normativa.map((n) => (
-                  <tr key={n.id} className="fila-boton" onClick={() => setAbierto({ m: 'norma', n })}>
-                    <td className="codigo">{n.id}</td>
-                    <td><button type="button" className="enlace">{n.referencia}</button><div className="tenue">{[n.edicion, n.apartado && `apartado ${n.apartado}`].filter(Boolean).join(', ')}</div></td>
-                    <td>{n.requisito}</td><td>{n.evidencia}</td><td>{n.aplicabilidad}</td><td>{n.verificacion && <Estado>{n.verificacion}</Estado>}</td>
-                    <td>{n.aviso ? <span className="texto-aviso">{n.aviso}</span> : <span className="tenue">{!n.vigilada ? 'No se vigila' : n.comprobada ? 'Sin cambios' : 'Sin consultar'}</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-      )}
-
       {pestana === 'fuentes' && (
         <section className="panel">
           <div className="panel-cabecera"><h2>De dónde salen los datos</h2><Boton icono={<Plus size={15} />} onClick={() => setAbierto({ m: 'fuente' })}>Añadir fuente</Boton></div>
@@ -199,7 +177,6 @@ export function Component() {
       {abierto?.m === 'dato' && <ModalDato proyecto={id} ficha={f} dato={abierto.dato} alCerrar={cerrar} />}
       {abierto?.m === 'discrepancia' && <ModalDiscrepancia proyecto={id} ficha={f} d={abierto.d} alCerrar={cerrar} />}
       {abierto?.m === 'fuente' && <ModalFuente proyecto={id} ficha={f} fuente={abierto.f} alCerrar={cerrar} />}
-      {abierto?.m === 'norma' && <ModalNorma proyecto={id} ficha={f} norma={abierto.n} alCerrar={cerrar} />}
       {abierto?.m === 'nuevo' && <ModalDatoNuevo proyecto={id} ficha={f} grupos={GRUPOS} alCerrar={cerrar} />}
       {abierto?.m === 'importar' && <ModalImportarDatos proyecto={id} alCerrar={cerrar} />}
       {abierto?.m === 'aprobar' && <ModalAprobar proyecto={id} ficha={f} alCerrar={cerrar} />}

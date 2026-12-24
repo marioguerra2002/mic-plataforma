@@ -32,7 +32,7 @@ async def ciclo(_: FastAPI):
         tarea.cancel()
 
 
-app = FastAPI(title="Plataforma MIC", version="0.6.1", lifespan=ciclo, docs_url="/docs", redoc_url=None)
+app = FastAPI(title="Plataforma MIC", version="0.6.2", lifespan=ciclo, docs_url="/docs", redoc_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=2000)
 app.add_middleware(SoloDesdeLaPlataforma)
 
