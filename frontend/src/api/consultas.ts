@@ -9,7 +9,8 @@ export const useCatalogo = () => useQuery({ queryKey: ['catalogo'], queryFn: () 
 export const useProyectos = () => useQuery({ queryKey: ['proyectos'], queryFn: () => pedir<Proyecto[]>('/proyectos') })
 export const useProyecto = (id: string) => useQuery({ queryKey: ['proyecto', id], queryFn: () => pedir<Proyecto>(base(id)) })
 export const useFicha = (id: string) => useQuery({ queryKey: ['proyecto', id, 'ficha'], queryFn: () => pedir<Ficha>(`${base(id)}/ficha`) })
-export const useMemoria = (id: string) => useQuery({ queryKey: ['proyecto', id, 'memoria'], queryFn: () => pedir<TextosMemoria>(`${base(id)}/memoria`) })
+export const useMemoria = (id: string) => useQuery({ queryKey: ['proyecto', id, 'memoria'], queryFn: () => pedir<TextosMemoria>(`${base(id)}/memoria`),
+  refetchInterval: (q) => q.state.data?.revisando ? 3000 : false }) // mientras se revisa con IA, para ver cómo va
 export const useAuditorias = (id: string) => useQuery({ queryKey: ['proyecto', id, 'auditorias'], queryFn: () => pedir<Auditoria[]>(`${base(id)}/auditorias`) })
 export const useDocumentos = (id: string) => useQuery({ queryKey: ['proyecto', id, 'documentos'], queryFn: () => pedir<Documento[]>(`${base(id)}/documentos`) })
 export const useEscena = (id: string) => useQuery({ queryKey: ['proyecto', id, 'red'], queryFn: () => pedir<Escena>(`${base(id)}/red`) })

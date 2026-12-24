@@ -124,19 +124,33 @@ Cada plano que se lee se envía a Anthropic, y el modelo elegido (`claude-opus-5
 
 El botón «Revisar con IA» de la pantalla Memoria envía los textos y los datos de la ficha a la IA configurada y guarda lo que señala. No cambia nada: cada propuesta se acepta o se descarta. Si una corrección toca una cantidad, una norma o un dato de la ficha, la plataforma no deja aplicarla y hay que hacerla a mano. Lo que quede sin resolver sale en la auditoría como aviso.
 
-**Está desactivada y sin probar con la IA real.** Hay dos formas de activarla, en `.env`:
+La revisión sigue en marcha aunque se salga de la pantalla. Si se reinicia la plataforma, hay que volver a pedirla.
 
-- **Modelo local con [Ollama](https://ollama.com):** el texto no sale del ordenador. Ollama se instala fuera de Docker y tiene que estar abierto. Se pone el nombre del modelo en `MIC_IA_LOCAL_MODELO`. Si hay modelo local, se usa ese aunque también haya clave.
+**Está desactivada hasta que se configure.** Hay dos formas de activarla, en `.env`:
+
+- **Modelo local con [Ollama](https://ollama.com):** el texto no sale del ordenador. Hay que:
+  1. Instalar Ollama 0.34.1 o posterior fuera de Docker y tenerlo abierto. El modelo ocupa unos 16 GB de memoria mientras trabaja: se probó en un Mac de 24 GB.
+  2. Descargar el modelo con `ollama pull gemma4:26b`.
+  3. Poner `MIC_IA_LOCAL_MODELO=gemma4:26b` en `.env` y ejecutar `docker compose up -d`. Si hay modelo local, se usa ese aunque también haya clave.
+
 - **API de Claude:** con `MIC_CLAVE_IA`, la misma clave que la lectura de planos. Los textos enviados también se conservan 30 días. El titular, el emplazamiento y el técnico de la ficha no se envían, pero sí los nombres que alguien haya escrito a mano en el texto. El código está en `backend/app/servicios/revision.py`.
+
+### Qué se puede esperar del modelo local
+
+`gemma4:26b` se probó con ocho memorias ficticias cortas, de 15 a 25 frases. Encontró 115 de 132 errores (87 %), y 6 de sus 125 avisos eran falsos. **Falta probarlo con un proyecto real.** Donde más falla es en ver que una decisión no está justificada.
+
+- Tarda unos 4 segundos por frase. Con más de 25 frases, la memoria se lee por partes: no se comparan las frases de una parte con las de otra, y no se ha medido cuánto acierta así.
+- Con otro modelo funciona, pero no se sabe cuánto acierta, así que hay que comprobar a mano todos los avisos.
+- Las instrucciones, los ajustes y el acierto medido están en `backend/app/servicios/revision_local.py`. Si se cambian las instrucciones o el modelo, hay que repetir la prueba.
 
 ## Confianza de la IA
 
-La IA indica de 0 a 100 lo segura que está de cada cosa que propone. Por debajo de `MIC_CONFIANZA_MINIMA` (80 si no se cambia), la web avisa y no deja usarlo hasta que alguien marca que lo ha comprobado. Se comprueban siempre, diga lo que diga la IA:
+Cada cosa que propone la IA lleva una confianza de 0 a 100. Con la API de Claude la da la propia IA. Con el modelo local se calcula con lo que acertó en las pruebas en cada tipo de aviso, y baja si el modelo dudaba al elegir el tipo: la que declara él no sirve, porque casi siempre es 100. Por debajo de `MIC_CONFIANZA_MINIMA` (80 si no se cambia), la web avisa y no deja usarlo hasta que alguien marca que lo ha comprobado. Se comprueban siempre, diga lo que diga la IA:
 
 - **En un plano:** las medidas del recinto y los transformadores, bombas y depósitos.
 - **En la memoria:** las frases que citan un dato crítico de la ficha.
 
-También indica lo segura que está de no haberse dejado nada. Esa confianza la estima la propia IA y puede equivocarse estando muy segura: sirve para ordenar la revisión, no para saltársela.
+Claude también indica lo seguro que está de no haberse dejado nada. Con el modelo local, la web recuerda siempre que en las pruebas se dejó 1 o 2 errores de cada 10. La confianza mide si el aviso es real, no si la corrección es buena, y puede fallar: sirve para ordenar la revisión, no para saltársela.
 
 ## Programar
 

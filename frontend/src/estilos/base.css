@@ -119,6 +119,7 @@ input::placeholder, textarea::placeholder { color: var(--tinta-3); }
 .mensaje-error { background: var(--mal-suave); color: #7d1e17; }
 .mensaje-aviso { background: var(--aviso-suave); color: #653c04; }
 .mensaje ul { padding-left: 1.1rem; }
+.mensaje progress { display: block; width: min(100%, 20rem); margin: 0.4rem 0; accent-color: var(--azul); }
 .estado { display: inline-block; padding: 0.08rem 0.5rem; border-radius: 5px; font-size: 0.84rem; font-weight: 500; white-space: nowrap; background: #e9edf0; color: #414c57; }
 .estado-bien { background: var(--bien-suave); color: var(--bien); }
 .estado-azul { background: var(--azul-suave); color: var(--azul-osc); }

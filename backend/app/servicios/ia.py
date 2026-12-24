@@ -11,8 +11,7 @@ from ..motor import mic_core as m
 T = TypeVar("T", bound=BaseModel)
 Origen = Literal["local", "claude"]
 MOTIVOS = {"max_tokens": "es demasiado largo", "refusal": "la IA lo ha rechazado"}
-SALIDA_LOCAL = 8_000  # tokens que se reservan para la respuesta del modelo local
-LETRAS_POR_TOKEN = 3  # a la baja, para no pasarse
+MAL_FORMATO = "La respuesta de la IA no tiene el formato esperado. No se ha cambiado nada; prueba otra vez."
 
 
 def hay_clave() -> bool:
@@ -43,13 +42,13 @@ def poco_segura(confianza: int | None) -> bool:
     return confianza is None or confianza < ajustes.confianza_minima
 
 
-def preguntar(origen: Origen, instrucciones: str, contenido: list[dict], esquema: type[T], fallo: str) -> T:
-    """Devuelve la respuesta con la forma de `esquema`. `fallo` encabeza el error, como «No se ha podido leer el plano»."""
-    texto = (_local if origen == "local" else _claude)(instrucciones, contenido, esquema, fallo)
+def preguntar(instrucciones: str, contenido: list[dict], esquema: type[T], fallo: str) -> T:
+    """Pregunta a la API de Claude y devuelve la respuesta con la forma de `esquema`. `fallo` encabeza el error, como «No se ha podido leer el plano»."""
+    texto = _claude(instrucciones, contenido, esquema, fallo)
     try:
         return esquema.model_validate_json(texto)
     except ValidationError as e:
-        raise m.ErrorMIC("La respuesta de la IA no tiene el formato esperado. No se ha cambiado nada; prueba otra vez.") from e
+        raise m.ErrorMIC(MAL_FORMATO) from e
 
 
 # ---------- API de Claude ----------
@@ -89,26 +88,31 @@ def _cliente_local() -> httpx.Client:
     return httpx.Client(base_url=ajustes.ia_local_url.rstrip("/"), timeout=httpx.Timeout(600, connect=5), trust_env=False)
 
 
-def _local(instrucciones: str, contenido: list[dict], esquema: type[BaseModel], fallo: str) -> str:
-    texto = "\n".join(c["text"] for c in contenido)
-    # Ollama recorta sin avisar lo que no le cabe, y se revisaría solo una parte.
-    if (len(instrucciones) + len(texto)) / LETRAS_POR_TOKEN + SALIDA_LOCAL > ajustes.ia_local_contexto:
-        raise m.ErrorMIC(f"{fallo}: es demasiado largo para el modelo local. No se ha cambiado nada.")
+class NoCabe(Exception):
+    """La pregunta o la respuesta no caben en el contexto del modelo local."""
+
+
+def preguntar_local(instrucciones: str, texto: str, esquema: dict, opciones: dict, fallo: str) -> tuple[str, list[dict]]:
+    """El JSON de la respuesta y la probabilidad de cada fragmento. Con `truncate` y `shift` desactivados, Ollama no recorta nada sin avisar."""
     try:
         with _cliente_local() as c:
             r = c.post("/api/chat", json={
-                "model": nombre("local"), "stream": False, "think": ajustes.ia_local_piensa, "format": esquema.model_json_schema(),
-                "messages": [{"role": "system", "content": instrucciones}, {"role": "user", "content": texto}],
-                "options": {"num_ctx": ajustes.ia_local_contexto, "num_predict": SALIDA_LOCAL, "temperature": 0}})
+                "model": nombre("local"), "stream": False, "think": False, "logprobs": True, "truncate": False, "shift": False, "keep_alive": "3m",
+                "format": esquema, "options": opciones,
+                "messages": [{"role": "system", "content": instrucciones}, {"role": "user", "content": texto}]})
     except httpx.TimeoutException as e:
         raise m.ErrorMIC(f"{fallo}: el modelo local ha tardado demasiado. No se ha cambiado nada.") from e
     except httpx.HTTPError as e:
         raise m.ErrorMIC("El modelo local no responde. Comprueba que Ollama está abierto en este ordenador.") from e
     if r.status_code == 404:
         raise m.ErrorMIC(f"El modelo «{nombre('local')}» no está descargado en Ollama.")
+    if r.status_code == 400 and "context" in r.text:
+        raise NoCabe
     if r.status_code != 200:
         raise m.ErrorMIC(f"{fallo}: el modelo local ha dado el error {r.status_code}. No se ha cambiado nada.")
     d = r.json()
+    if d.get("done_reason") == "length":
+        raise NoCabe
     if d.get("done_reason") != "stop":
         raise m.ErrorMIC(f"{fallo}: la respuesta ha llegado incompleta. No se ha cambiado nada.")
-    return d["message"]["content"]
+    return d["message"]["content"], d.get("logprobs") or []

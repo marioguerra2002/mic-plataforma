@@ -304,8 +304,9 @@ class RevisionMemoria(Base):
     creada: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
     textos: Mapped[dict] = mapped_column(JSONB)  # los que se revisaron, con las correcciones aceptadas
     hallazgos: Mapped[list] = mapped_column(JSONB)
-    confianza: Mapped[int | None]  # de haber encontrado todos los problemas
+    confianza: Mapped[int | None]  # de haber encontrado todos los problemas; el modelo local no la da
     modelo: Mapped[str | None]
+    partes: Mapped[int | None]  # solo con el modelo local: en cuántas partes leyó la memoria
 
 
 class PlanoBase(Base):

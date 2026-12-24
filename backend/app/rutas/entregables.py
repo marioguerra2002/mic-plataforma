@@ -15,12 +15,16 @@ r = APIRouter(prefix="/proyectos/{proyecto_id}")
 # ---------- memoria ----------
 
 def _memoria(p):
-    return {"textos": p.textos, "version": entregables.huella_textos(p.textos), "avisos": entregables.avisos_textos(p, p.textos), "revision": revision.ver(p)}
+    return {"textos": p.textos, "version": entregables.huella_textos(p.textos), "avisos": entregables.avisos_textos(p, p.textos), "revision": revision.ver(p), **revision.estado(p)}
 
 
 @r.get("/memoria", tags=["Memoria"])
-def ver_textos(p: Lectura):
-    return _memoria(p)
+def ver_textos(p: Lectura, s: BD):
+    # Primero cómo va la revisión y después los datos: si ya no está en marcha, su resultado tiene que salir aquí.
+    estado = revision.estado(p)
+    s.refresh(p)
+    s.expire(p, ["revision_memoria"])
+    return {**_memoria(p), **estado}
 
 
 @r.put("/memoria", tags=["Memoria"])
@@ -33,10 +37,10 @@ def guardar_textos(e: Textos, p: Escritura):
     return _memoria(p)
 
 
-@r.post("/memoria/revision", tags=["Memoria"])
-def revisar_con_ia(p: Lectura, s: BD):
-    """Envía los textos y los datos de la ficha a la API de Claude y guarda lo que señala. No cambia los textos."""
-    revision.revisar(s, p)
+@r.post("/memoria/revision", status_code=202, tags=["Memoria"])
+def revisar_con_ia(p: Lectura):
+    """Empieza la revisión con la IA configurada y vuelve enseguida: `revisando` dice cómo va. No cambia los textos."""
+    revision.empezar(p)
     return _memoria(p)
 
 

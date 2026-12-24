@@ -1,5 +1,5 @@
 import { Check, Undo2, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { pedir } from '../../api/cliente'
 import { useAccion, useCatalogo } from '../../api/consultas'
 import { avisar } from '../../componentes/avisos'
@@ -7,8 +7,36 @@ import type { Hallazgo, RevisionMemoria, TextosMemoria } from '../../api/tipos'
 import { fechaHora } from '../../componentes/formato'
 import { Boton, Modal } from '../../componentes/ui'
 
+const minutos = (segundos: number) => {
+  const n = Math.max(1, Math.round(segundos / 60))
+  return n === 1 ? '1 minuto' : `${n} minutos`
+}
+
+export function EnMarcha({ hechas, total, segundos }: { hechas: number; total: number; segundos: number | undefined }) {
+  return (
+    <div className="mensaje" role="status"><div>
+      <strong>Revisando la memoria con IA{total > 1 && `: lectura ${Math.min(hechas + 1, total)} de ${total}`}</strong>
+      {total > 1 && <progress max={total} value={hechas} aria-label="Lecturas terminadas" />}
+      <div>{segundos ? `En total suele tardar unos ${minutos(segundos)}.` : 'Puede tardar unos minutos.'} Puedes salir de esta pantalla: seguirá trabajando.</div>
+    </div></div>
+  )
+}
+
+/** Avisa cuando acaba la revisión que estaba en marcha, la haya pedido esta ventana u otra. */
+export function useFinRevision(t: TextosMemoria) {
+  const antes = useRef(t)
+  useEffect(() => {
+    const a = antes.current
+    antes.current = t
+    if (!a.revisando || t.revisando || t.fallo_revision) return
+    if (!t.revision || new Date(t.revision.creada) < new Date(a.revisando.desde)) return avisar('La revisión con IA se ha interrumpido. Vuelve a pedirla.', 'error')
+    const n = t.revision.hallazgos.filter((h) => h.estado === 'pendiente' && h.motivos.length).length
+    avisar(`Revisión terminada.${n ? ` Hay que comprobar a mano ${n === 1 ? '1 aviso' : `${n} avisos`}.` : ''}`)
+  }, [t])
+}
+
 /** Pide la revisión. Sin clave explica qué falta, para que el botón no parezca averiado. */
-export function ModalRevisar({ id, guardar, alCerrar }: { id: string; guardar: () => Promise<void>; alCerrar: () => void }) {
+export function ModalRevisar({ id, lectura, guardar, alCerrar }: { id: string; lectura: TextosMemoria['lectura_local']; guardar: () => Promise<void>; alCerrar: () => void }) {
   const ia = useCatalogo().data!.ia
   const [permiso, setPermiso] = useState(false)
   const revisar = useAccion(async () => {
@@ -16,12 +44,6 @@ export function ModalRevisar({ id, guardar, alCerrar }: { id: string; guardar: (
     return pedir<TextosMemoria>(`/proyectos/${id}/memoria/revision`, { metodo: 'POST' })
   }, { proyecto: id })
   const descripcion = 'Busca contradicciones, explicaciones incompletas, frases confusas, faltas de ortografía y texto que no encaja con el proyecto.'
-  const terminar = (t: TextosMemoria) => {
-    const r = t.revision!
-    const n = r.hallazgos.filter((h) => h.estado === 'pendiente' && h.motivos.length).length
-    avisar(`Revisión terminada.${n ? ` Hay que comprobar a mano ${n === 1 ? '1 aviso' : `${n} avisos`}.` : ''}${r.poco_segura ? ' La IA no está segura de haberlo visto todo.' : ''}`)
-    alCerrar()
-  }
   if (!ia.memoria) {
     return (
       <Modal titulo="Revisar la memoria con IA" descripcion={descripcion} alCerrar={alCerrar}>
@@ -32,9 +54,13 @@ export function ModalRevisar({ id, guardar, alCerrar }: { id: string; guardar: (
   }
   return (
     <Modal titulo="Revisar la memoria con IA" descripcion={descripcion} enviar="Revisar" bloqueado={ia.memoria === 'claude' && !permiso} ocupado={revisar.isPending} error={revisar.error}
-      alCerrar={alCerrar} alEnviar={() => revisar.mutate(undefined, { onSuccess: terminar })}>
-      <p>No cambia nada por su cuenta: tú aceptas o descartas cada propuesta. Puede tardar unos minutos.</p>
-      {ia.memoria === 'local' ? <p>La lee un modelo que funciona en vuestro propio ordenador. El texto no se envía a internet.</p> : <label className="opcion">
+      alCerrar={alCerrar} alEnviar={() => revisar.mutate(undefined, { onSuccess: alCerrar })}>
+      <p>No cambia nada por su cuenta: tú aceptas o descartas cada propuesta.</p>
+      {ia.memoria === 'local' ? <>
+        <p>La lee un modelo que funciona en vuestro propio ordenador. El texto no se envía a internet. {!!lectura?.segundos && `Con lo que hay escrito, suele tardar unos ${minutos(lectura.segundos)}.`}</p>
+        <p>Puede dejarse errores: en las pruebas, 1 o 2 de cada 10.</p>
+        {(lectura?.partes ?? 0) > 1 && <div className="mensaje mensaje-aviso"><div>Es una memoria larga y se leerá por partes. No se compararán las frases de una parte con las de otra.</div></div>}
+      </> : <label className="opcion">
         <input type="checkbox" checked={permiso} onChange={(e) => setPermiso(e.target.checked)} />
         <span>El despacho permite enviar esta memoria a Anthropic
           <small>Se envían los textos y los datos de la ficha, salvo el titular, el emplazamiento y el técnico. Anthropic los conserva 30 días. Si has escrito nombres a mano en el texto, también se envían.</small></span>
@@ -65,7 +91,9 @@ export function PanelRevision({ id, revision, sucio, alIr, alAplicar }: {
         <div className="mensaje mensaje-aviso revision-manual"><div><strong>Hace falta revisión manual</strong>
           <ul>
             {manuales > 0 && <li>{manuales === 1 ? 'Hay 1 aviso' : `Hay ${manuales} avisos`} que comprobar antes de darlos por buenos.</li>}
-            {revision.poco_segura && <li>La IA no está segura de haberlo encontrado todo{revision.confianza !== null && ` (${revision.confianza} %)`}. Relee la memoria entera.</li>}
+            {revision.partes !== null ? <li>El modelo local puede dejarse errores: en las pruebas, 1 o 2 de cada 10. Relee la memoria entera.</li>
+              : revision.poco_segura && <li>La IA no está segura de haberlo encontrado todo{revision.confianza !== null && ` (${revision.confianza} %)`}. Relee la memoria entera.</li>}
+            {(revision.partes ?? 0) > 1 && <li>Se leyó en {revision.partes} partes: las frases de una no se han comparado con las de otra.</li>}
           </ul></div></div>
       )}
       {!revision.al_dia && <p className="panel-cuerpo tenue">El texto ha cambiado desde esta revisión. Lo nuevo no está revisado.</p>}

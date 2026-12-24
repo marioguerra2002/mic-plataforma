@@ -164,8 +164,15 @@ export interface Hallazgo {
   motivos: string[]
   estado: 'pendiente' | 'aceptado' | 'descartado' | 'cambiado'
 }
-export interface RevisionMemoria { creada: string; al_dia: boolean; confianza: number | null; poco_segura: boolean; modelo: string | null; hallazgos: Hallazgo[] }
-export interface TextosMemoria { textos: Record<string, string>; version: string; avisos: string[]; revision: RevisionMemoria | null }
+export interface RevisionMemoria { creada: string; al_dia: boolean; confianza: number | null; poco_segura: boolean; modelo: string | null; /** Solo con el modelo local. */ partes: number | null; hallazgos: Hallazgo[] }
+export interface TextosMemoria {
+  textos: Record<string, string>; version: string; avisos: string[]; revision: RevisionMemoria | null
+  /** La revisión con IA que está en marcha. */
+  revisando: { hechas: number; total: number; desde: string } | null
+  fallo_revision: string | null
+  /** Lo que se calcula que tarda el modelo local y en cuántas partes leerá la memoria. */
+  lectura_local: { segundos: number; partes: number } | null
+}
 
 export interface Auditoria {
   id: string

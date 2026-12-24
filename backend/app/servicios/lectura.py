@@ -65,12 +65,12 @@ def _contenido(ruta: Path, unidad: str | None, tmp: Path) -> list[dict]:
 
 
 def leer(d: Documento, unidad: str | None, tmp: Path) -> Propuesta:
-    origen = ia.exigir(ia.para_planos(), "La lectura de planos con IA")
+    ia.exigir(ia.para_planos(), "La lectura de planos con IA")
     ruta = archivos.ruta(d)
     if ruta.suffix.lower() not in LEGIBLES:
         raise m.ErrorMIC("Se pueden leer planos en DXF, DWG, PDF, PNG, JPG o WEBP.")
     contenido = _contenido(ruta, unidad, tmp) + [{"type": "text", "text": "Lee este plano y devuelve la propuesta."}]
-    return _sin_sueltos(ia.preguntar(origen, INSTRUCCIONES, contenido, Propuesta, "No se ha podido leer el plano"))
+    return _sin_sueltos(ia.preguntar(INSTRUCCIONES, contenido, Propuesta, "No se ha podido leer el plano"))
 
 
 def _sin_sueltos(p: Propuesta) -> Propuesta:

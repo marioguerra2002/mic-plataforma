@@ -6,7 +6,7 @@ import { useAccion, useCatalogo, useDocumentos, useFicha, useMemoria } from '../
 import type { Documento, Ficha, TextosMemoria } from '../../api/tipos'
 import { conUnidad, fechaHora } from '../../componentes/formato'
 import { Boton, Cargando, Estado, MensajeError, Modal } from '../../componentes/ui'
-import { ModalRevisar, PanelRevision } from './RevisionIA'
+import { EnMarcha, ModalRevisar, PanelRevision, useFinRevision } from './RevisionIA'
 
 export function Component() {
   const id = useParams().id!
@@ -54,6 +54,7 @@ function Editor({ id, guardados, ficha }: { id: string; guardados: TextosMemoria
     return () => removeEventListener('beforeunload', avisa)
   }, [sucio])
   const texto = textos[activa] ?? ''
+  useFinRevision(guardados)
   const vacias = claves.filter((k) => !textos[k]?.trim())
   const poner = (t: string) => setTextos((x) => ({ ...x, [activa]: t }))
 
@@ -84,7 +85,7 @@ function Editor({ id, guardados, ficha }: { id: string; guardados: TextosMemoria
         </div>
         <div className="acciones">
           <Boton icono={<Save size={16} />} disabled={!sucio} ocupado={guardar.isPending} onClick={() => guardar.mutate(undefined)}>{sucio ? 'Guardar' : 'Guardado'}</Boton>
-          <Boton icono={<SpellCheck size={16} />} onClick={() => setRevisar(true)}>Revisar con IA</Boton>
+          <Boton icono={<SpellCheck size={16} />} ocupado={!!guardados.revisando} onClick={() => setRevisar(true)}>Revisar con IA</Boton>
           <Boton tono="principal" icono={<FilePlus2 size={16} />} ocupado={generar.isPending} onClick={() => generar.mutate(undefined)}>Generar Word</Boton>
         </div>
       </div>
@@ -97,6 +98,8 @@ function Editor({ id, guardados, ficha }: { id: string; guardados: TextosMemoria
           ))}
         </ul>
         <div className="pila">
+          {guardados.revisando && <EnMarcha {...guardados.revisando} segundos={guardados.lectura_local?.segundos} />}
+          {guardados.fallo_revision && <div className="mensaje mensaje-aviso"><div><strong>La última revisión con IA no ha terminado.</strong><div>{guardados.fallo_revision}</div></div></div>}
           {!sucio && guardados.avisos.length > 0 && (
             <div className="mensaje mensaje-aviso"><div>
               Hay que corregir esto antes de generar el Word:
@@ -137,7 +140,7 @@ function Editor({ id, guardados, ficha }: { id: string; guardados: TextosMemoria
         </div>
       </div>
       {insertar && <ModalInsertar ficha={ficha} alElegir={insertarDato} alCerrar={() => setInsertar(false)} />}
-      {revisar && <ModalRevisar id={id} guardar={enviar} alCerrar={() => setRevisar(false)} />}
+      {revisar && <ModalRevisar id={id} lectura={guardados.lectura_local} guardar={enviar} alCerrar={() => setRevisar(false)} />}
       {bloqueo.state === 'blocked' && (
         <Modal titulo="Hay cambios sin guardar" enviar="Salir sin guardar" peligro alCerrar={() => bloqueo.reset()} alEnviar={() => bloqueo.proceed()}>
           <p>Si sales ahora, se pierde lo que has escrito en la memoria desde la última vez que guardaste.</p>

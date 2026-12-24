@@ -5,16 +5,23 @@ ofrecen: se corrigen a mano. Lo que quede sin resolver sale en la auditoría com
 """
 import datetime as dt
 import json
+import logging
 import re
+import threading
+import uuid
 from collections import Counter
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..bd import Sesion
 from ..esquemas import HallazgoIA, HallazgosIA
 from ..modelos import Proyecto, RevisionMemoria
 from ..motor import REGLAS
 from ..motor import mic_core as m
-from . import entregables, fichas, ia
+from . import entregables, fichas, ia, revision_local
+
+registro = logging.getLogger("uvicorn.error")
 
 TIPOS = {"contradiccion": "Contradicción", "incompleto": "Explicación incompleta", "confuso": "Frase confusa", "ortografia": "Ortografía",
          "ajeno": "No encaja con el proyecto"}
@@ -96,37 +103,90 @@ def _motivos(p: Proyecto, h: dict) -> list[str]:
     return out
 
 
-def _pregunta(p: Proyecto) -> str:
+def _ficha(p: Proyecto) -> tuple[list[dict], list[dict]]:
+    """Los datos y las normas del proyecto, sin el valor de los reservados. Con «no se envía», el modelo local los tomaba por datos que faltaban."""
     f = fichas.leer(p)
-    datos = [{"id": i, "dato": d["parametro"], "valor": "(no se envía)" if i in RESERVADOS else m.texto_dato(f, i, REGLAS), "estado": d["estado"]}
+    datos = [{"id": i, "dato": d["parametro"], "valor": "(dato reservado: existe y es correcto)" if i in RESERVADOS else m.texto_dato(f, i, REGLAS), "estado": d["estado"]}
              for i, d in sorted(f["datos"].items()) if m.hay_valor(d)]
-    normas = [{"id": n["ID"], "referencia": n["Referencia"], "aplicabilidad": n["Aplicabilidad"]} for n in f["normativa"]]
-    memoria = [{"apartado": k, "titulo": t, "texto": p.textos[k]} for k, t in entregables.SECCIONES.items() if p.textos.get(k, "").strip()]
-    return "\n".join(f"<{n}>{json.dumps(x, ensure_ascii=False)}</{n}>" for n, x in (("ficha", datos), ("normas", normas), ("memoria", memoria)))
+    return datos, [{"id": n["ID"], "referencia": n["Referencia"], "aplicabilidad": n["Aplicabilidad"]} for n in f["normativa"]]
 
 
-def revisar(s: Session, p: Proyecto) -> None:
+def _pregunta(textos: dict, ficha: list[dict], normas: list[dict]) -> str:
+    memoria = [{"apartado": k, "titulo": t, "texto": textos[k]} for k, t in entregables.SECCIONES.items() if textos.get(k, "").strip()]
+    return "\n".join(f"<{n}>{json.dumps(x, ensure_ascii=False)}</{n}>" for n, x in (("ficha", ficha), ("normas", normas), ("memoria", memoria)))
+
+
+# ---------- la revisión, en segundo plano ----------
+# Puede tardar varios minutos: la web no espera con la petición abierta, sino que pregunta cómo va.
+
+_en_marcha: dict[uuid.UUID, dict] = {}
+_fallos: dict[uuid.UUID, str] = {}
+_cerrojo = threading.Lock()
+_turno_local = threading.Lock()  # el modelo local atiende las memorias de una en una
+
+
+def empezar(p: Proyecto) -> None:
     origen = ia.exigir(ia.para_memoria(), "La revisión con IA")
     if not any(t.strip() for t in p.textos.values()):
         raise m.ErrorMIC("La memoria está vacía. Escribe algún apartado antes de revisarla.")
-    r = ia.preguntar(origen, INSTRUCCIONES, [{"type": "text", "text": _pregunta(p)}], HallazgosIA, "No se ha podido revisar la memoria")
-    # La respuesta tarda: se compara con los textos de ahora, por si alguien los ha cambiado mientras tanto.
-    s.refresh(p, with_for_update=True)
-    anterior = p.revision_memoria
-    descartados = [h for h in (anterior.hallazgos if anterior else []) if h["estado"] == "descartado" and h["frase"] in p.textos.get(h["apartado"], "")]
+    fr = revision_local.frases(p.textos)
+    total = len(revision_local.partes(fr)) * len(revision_local.INSTRUCCIONES) if origen == "local" else 1
+    with _cerrojo:
+        if p.id in _en_marcha:
+            raise m.ErrorMIC("Esta memoria ya se está revisando.")
+        _en_marcha[p.id] = {"hechas": 0, "total": total, "desde": dt.datetime.now(dt.timezone.utc)}
+        _fallos.pop(p.id, None)
+    ficha, normas = _ficha(p)
+    threading.Thread(target=_trabajar, args=(p.id, origen, dict(p.textos), ficha, normas), daemon=True).start()
+
+
+def _trabajar(id_: uuid.UUID, origen: ia.Origen, textos: dict, ficha: list[dict], normas: list[dict]) -> None:
+    def avanzar():
+        _en_marcha[id_]["hechas"] += 1
+    try:
+        if origen == "local":
+            with _turno_local:
+                hallazgos, partes = revision_local.revisar(textos, ficha, normas, avanzar)
+            confianza = None
+        else:
+            r = ia.preguntar(INSTRUCCIONES, [{"type": "text", "text": _pregunta(textos, ficha, normas)}], HallazgosIA, "No se ha podido revisar la memoria")
+            hallazgos, confianza, partes = r.hallazgos, r.confianza, None
+        with Sesion() as s, s.begin():
+            p = s.scalar(select(Proyecto).where(Proyecto.id == id_).with_for_update())
+            if p is not None:
+                _guardar(p, textos, hallazgos, confianza, ia.nombre(origen), partes)
+    except m.ErrorMIC as e:
+        _fallos[id_] = str(e)
+    except Exception:
+        registro.exception("La revisión de la memoria ha fallado")
+        _fallos[id_] = "La revisión ha fallado por un error inesperado. No se ha cambiado nada."
+    finally:
+        _en_marcha.pop(id_, None)
+
+
+def _guardar(p: Proyecto, textos: dict, hallazgos: list[HallazgoIA], confianza: int | None, modelo: str, partes: int | None) -> None:
+    # Mientras se leía, alguien ha podido cambiar el texto: los hallazgos se sitúan en el de ahora.
+    r = p.revision_memoria
+    descartados = [h for h in (r.hallazgos if r else []) if h["estado"] == "descartado" and h["frase"] in p.textos.get(h["apartado"], "")]
     vistos = {(h["apartado"], h["frase"], h["tipo"]) for h in descartados}
     nuevos = []
-    for h in r.hallazgos:
+    for h in hallazgos:
         x = _preparar(p, h)
         if x and (k := (x["apartado"], x["frase"], x["tipo"])) not in vistos:
             vistos.add(k)
             nuevos.append(x)
-    if anterior is None:
-        anterior = p.revision_memoria = RevisionMemoria()
-    anterior.creada, anterior.textos = dt.datetime.now(dt.timezone.utc), p.textos
-    anterior.confianza, anterior.modelo = r.confianza, ia.nombre(origen)
-    anterior.hallazgos = [{**h, "id": n} for n, h in enumerate([*nuevos, *descartados], 1)]
-    s.flush()
+    if r is None:
+        r = p.revision_memoria = RevisionMemoria()
+    r.creada, r.textos, r.confianza, r.modelo, r.partes = dt.datetime.now(dt.timezone.utc), textos, confianza, modelo, partes
+    r.hallazgos = [{**h, "id": n} for n, h in enumerate([*nuevos, *descartados], 1)]
+
+
+def estado(p: Proyecto) -> dict:
+    """Cómo va la revisión, si hay una en marcha, y por qué falló la última, si falló."""
+    x = _en_marcha.get(p.id)
+    fr = revision_local.frases(p.textos)
+    return {"revisando": x and dict(x), "fallo_revision": _fallos.get(p.id),
+            "lectura_local": {"segundos": len(fr) * revision_local.SEGUNDOS_POR_FRASE, "partes": len(revision_local.partes(fr))} if ia.para_memoria() == "local" else None}
 
 
 def decidir(s: Session, p: Proyecto, n: int, decision: str, comprobado: bool) -> None:
@@ -154,7 +214,7 @@ def ver(p: Proyecto) -> dict | None:
     r = p.revision_memoria
     if r is None:
         return None
-    return {"creada": r.creada, "al_dia": r.textos == p.textos, "confianza": r.confianza, "modelo": r.modelo, "poco_segura": ia.poco_segura(r.confianza), "hallazgos": [
+    return {"creada": r.creada, "al_dia": r.textos == p.textos, "confianza": r.confianza, "modelo": r.modelo, "poco_segura": ia.poco_segura(r.confianza), "partes": r.partes, "hallazgos": [
         {**h, "tipo": TIPOS[h["tipo"]], "confianza": h.get("confianza"), "motivos": _motivos(p, h), "estado": "cambiado" if h["estado"] == "pendiente" and h["frase"] not in p.textos.get(h["apartado"], "") else h["estado"]}
         for h in r.hallazgos]}
 
@@ -172,7 +232,11 @@ def a_auditoria(p: Proyecto, a) -> None:
                        "evidencia": f"Memoria, apartado «{entregables.SECCIONES[h['apartado']]}»: «{h['frase']}»", "discrepancia": f"{h['tipo']}: {h['problema']}" + (f" Revisión manual: {' y '.join(h['motivos'])}." if h["motivos"] else ""),
                        "consecuencia": CONSECUENCIAS[tipos[h["tipo"]]], "accion": "Aceptar, corregir o descartar en la pantalla Memoria."})
     a.hecho.append(f"Revisión con IA de los textos de la memoria del {v['creada']:%d/%m/%Y}: {len(v['hallazgos'])} hallazgos, {len(pendientes)} sin resolver.")
-    if v["poco_segura"]:
+    if v["partes"]:
+        a.no_hecho.append("La revisión con el modelo local puede dejarse errores: en las pruebas, 1 o 2 de cada 10. Conviene releer la memoria entera.")
+        if v["partes"] > 1:
+            a.no_hecho.append(f"La memoria se leyó en {v['partes']} partes: no se han comparado las frases de una con las de otra.")
+    elif v["poco_segura"]:
         a.no_hecho.append("La IA no está segura de haber encontrado todos los problemas de la memoria: conviene releerla entera.")
     if not v["al_dia"]:
         a.no_hecho.append("Los textos de la memoria que han cambiado desde la última revisión con IA.")
