@@ -146,7 +146,7 @@ def local(monkeypatch):
 
 DICE = {"Se protejen los transformadores de {{IDE-002}}.": [veredicto("ortografia", "Es «protegen».", "Se protegen los transformadores de {{IDE-002}}.")],
         "Son dos equipos.": [veredicto("confuso", "No se sabe cuáles.", "Los equipos son dos."), veredicto("contradiccion", "La ficha dice uno.", "Son tres equipos.")],
-        "Se elige agua pulverizada.": [veredicto("incompleto", "No dice por qué.", "Se elige agua pulverizada por eso.")]}
+        "Se elige agua pulverizada.": [veredicto("incompleto", "No dice por qué.", "Se elige agua pulverizada por eso."), veredicto("ajeno", "Habla de otra cosa.", "Se elige otra agua.")]}
 
 
 def test_modelo_local_lee_dos_veces_y_usa_el_acierto_medido(cliente, u, ia, local, ejemplo):
@@ -156,8 +156,9 @@ def test_modelo_local_lee_dos_veces_y_usa_el_acierto_medido(cliente, u, ia, loca
     r = x["revision"]
     assert x["textos"] == TEXTOS and r["modelo"] == "gemma4:26b" and r["partes"] == 1 and r["confianza"] is None and not ia["peticiones"]
     assert [(h["tipo"], h["confianza"], bool(h["propuesta"]), h["motivos"]) for h in r["hallazgos"]] == [
-        ("Ortografía", 100, True, ["la frase usa un dato crítico"]), ("Frase confusa", 94, True, []),
-        ("Explicación incompleta", 57, True, ["la IA no está segura"]), ("Contradicción", 100, False, [])]  # cambiaba una cantidad
+        ("Ortografía", 98, True, ["la frase usa un dato crítico"]), ("Frase confusa", 89, True, []),
+        ("Explicación incompleta", 62, True, ["la IA no está segura"]), ("Contradicción", 99, False, []),  # cambiaba una cantidad
+        ("No encaja con el proyecto", 71, True, ["la IA no está segura"])]
     red, coh = local["peticiones"]
     assert red["options"] == {"num_ctx": 8192, "num_predict": 4500, "temperature": 0.2} and red["think"] is False and red["truncate"] is False
     assert "<ficha>" not in red["messages"][1]["content"] and "dato reservado" in coh["messages"][1]["content"]

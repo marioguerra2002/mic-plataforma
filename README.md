@@ -137,9 +137,9 @@ La revisión sigue en marcha aunque se salga de la pantalla. Si se reinicia la p
 
 ### Qué se puede esperar del modelo local
 
-`gemma4:26b` se probó con ocho memorias ficticias cortas, de 15 a 25 frases. Encontró 115 de 132 errores (87 %), y 6 de sus 125 avisos eran falsos. **Falta probarlo con un proyecto real.** Donde más falla es en ver que una decisión no está justificada.
+`gemma4:26b` se probó en un Mac con memorias ficticias, primero suelto y después dentro de la web. En total encontró 161 de 186 errores (87 %), y 13 de sus 179 avisos eran falsos. **Falta probarlo con un proyecto real.** Donde más falla es en ver que una decisión no está justificada y en los avisos de «No encaja con el proyecto»: esos dos tipos siempre piden revisión manual.
 
-- Tarda unos 4 segundos por frase. Con más de 25 frases, la memoria se lee por partes: no se comparan las frases de una parte con las de otra, y no se ha medido cuánto acierta así.
+- Tarda unos 4 segundos por frase. Con más de 25 frases, la memoria se lee por partes: no se comparan las frases de una parte con las de otra. En la prueba, con 41 frases, tardó unos 2 minutos y medio y se le escapó la contradicción repartida entre dos partes.
 - Con otro modelo funciona, pero no se sabe cuánto acierta, así que hay que comprobar a mano todos los avisos.
 - Las instrucciones, los ajustes y el acierto medido están en `backend/app/servicios/revision_local.py`. Si se cambian las instrucciones o el modelo, hay que repetir la prueba.
 

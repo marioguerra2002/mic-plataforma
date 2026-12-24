@@ -18,9 +18,9 @@ from ..motor import mic_core as m
 from . import entregables, ia
 
 MODELO_PROBADO = "gemma4:26b"
-# De cada 100 avisos de cada tipo, cuántos eran correctos en la prueba (125 avisos). Es la confianza que se enseña: la que declara el modelo
+# De cada 100 avisos de cada tipo, cuántos eran correctos en las dos pruebas (179 avisos). Es la confianza que se enseña: la que declara el modelo
 # no sirve, porque casi siempre es 100. Son pocos casos: conviene recalcularla con lo que acepten o descarten los técnicos.
-ACIERTO = {"ortografia": 100, "contradiccion": 100, "confuso": 94, "ajeno": 85, "incompleto": 57}
+ACIERTO = {"ortografia": 98, "contradiccion": 99, "confuso": 89, "ajeno": 71, "incompleto": 62}
 OPCIONES = {"num_ctx": 8192, "num_predict": 4500, "temperature": 0.2}
 FRASES_POR_PARTE = 25  # las memorias de la prueba tenían entre 15 y 25
 SEGUNDOS_POR_FRASE = 4  # las dos lecturas, en un MacBook Pro M6 de 24 GB
