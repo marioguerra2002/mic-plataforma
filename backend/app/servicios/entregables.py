@@ -1,5 +1,7 @@
 """Generación de memoria, auditoría, plano y modelo 3D como revisiones del expediente."""
 import datetime as dt
+import hashlib
+import json
 import shutil
 
 from docx import Document as Word
@@ -33,6 +35,11 @@ def avisos_textos(p: Proyecto, textos: dict) -> list[str]:
     return []
 
 
+def huella_textos(textos: dict) -> str:
+    """Cambia si cambia la redacción. Un apartado vacío cuenta igual que uno sin escribir."""
+    return hashlib.sha256(json.dumps({k: v for k, v in textos.items() if v}, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
+
+
 def generar_memoria(s: Session, p: Proyecto) -> Documento:
     f = fichas.leer(p)
     n = archivos.siguiente_revision(s, p, "Memoria")
@@ -42,7 +49,8 @@ def generar_memoria(s: Session, p: Proyecto) -> Documento:
     try:
         ruta = tmp / f"{p.codigo}_Memoria_{fichas.rev(n)}.docx"
         mem.doc.save(str(ruta))
-        return archivos.guardar(s, p, ruta, "Memoria", generado=True, revision=n, huella=m.huella(f), situacion=mem.situacion)
+        return archivos.guardar(s, p, ruta, "Memoria", generado=True, revision=n, huella=m.huella(f), huella_textos=huella_textos(p.textos),
+                                situacion=mem.situacion)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -55,6 +63,8 @@ def desactualizado(p: Proyecto, f: dict, d: Documento, h_mediciones=None) -> boo
     """Se generó con datos que han cambiado después."""
     if not d.generado or not d.huella_ficha or d.tipo == "Auditoria":
         return False
+    if d.huella_textos and d.huella_textos != huella_textos(p.textos):
+        return True
     if d.tipo == "Mediciones":
         return d.huella_ficha != (h_mediciones or huella_mediciones(p, f))
     return d.huella_ficha != m.huella(f) or (d.red_version is not None and d.red_version != p.red_version)
@@ -72,12 +82,23 @@ def auditar(s: Session, p: Proyecto, memoria: Documento | None, otros: list[Docu
             raise m.ErrorMIC(f"{d.nombre}: un documento de tipo «{d.tipo}» no se puede auditar.")
         lista.append((AUDITABLES[d.tipo], d))
     for tipo, d in lista:
+        archivos.comprobar_tamano_real(archivos.ruta(d), 25)
         a.documento(tipo, archivos.ruta(d))
         tipos.add(tipo)
         if tipo != "Memoria" and desactualizado(p, f, d):  # la memoria lo comprueba el motor
             a.add("documento_desactualizado", "G4", d.nombre, "Los datos, el trazado o los precios han cambiado desde que se generó.",
                   "Las cantidades pueden no coincidir con el resto del expediente.", f"Volver a generar {tipo.lower()}.")
+    for x in red.contraste(p, f):
+        a.add("valor_distinto", "G4", "Plano de la plataforma", x["texto"], "El plano, el 3D y las mediciones no coinciden con la ficha y la memoria.",
+              "Corregir el plano o el dato de la ficha, y volver a generar los documentos.", x["dato"])
+    if p.nodos or p.equipos:
+        a.hecho.append("Plano de la plataforma: número de boquillas y de transformadores, comparado con la ficha.")
+    else:
+        a.no_hecho.append("Plano de la plataforma: está vacío.")
     if memoria:
+        if memoria.huella_textos and memoria.huella_textos != huella_textos(p.textos):
+            a.add("documento_desactualizado", "G4", memoria.nombre, "Los textos de la memoria han cambiado desde que se generó.",
+                  "El Word no contiene la última redacción.", "Volver a generar la memoria.")
         revision.a_auditoria(p, a)
     a.cerrar(tipos, False)
     n = archivos.siguiente_revision(s, p, "Auditoria")
@@ -115,7 +136,7 @@ def _con_dwg(formatos: set[str], generar) -> list:
 def _entregar(s, p, tipo, formatos, generar) -> list[Documento]:
     f, incs = fichas.situacion(p)
     esc = red.escena(p, f)
-    borrador = fichas.es_borrador(incs) or bool(esc["faltan"])
+    borrador = fichas.es_borrador(incs) or bool(esc["faltan"] or esc["contraste"])
     n = archivos.siguiente_revision(s, p, tipo)
     tmp = archivos.carpeta_temporal(p)
     try:
@@ -141,7 +162,7 @@ def generar_mediciones(s: Session, p: Proyecto) -> Documento:
     f, incs = fichas.situacion(p)
     esc = red.escena(p, f)
     med = mediciones.lista(p, esc, f)
-    borrador = fichas.es_borrador(incs) or bool(esc["faltan"])
+    borrador = fichas.es_borrador(incs) or bool(esc["faltan"] or esc["contraste"])
     n = archivos.siguiente_revision(s, p, "Mediciones")
     tmp = archivos.carpeta_temporal(p)
     try:

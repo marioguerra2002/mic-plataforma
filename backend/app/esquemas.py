@@ -102,6 +102,7 @@ class EnlaceNorma(Modelo):
 
 
 class Textos(Modelo):
+    version: str
     textos: dict[str, Annotated[str, StringConstraints(max_length=20_000)]]
 
 

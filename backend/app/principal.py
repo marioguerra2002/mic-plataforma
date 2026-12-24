@@ -13,6 +13,7 @@ from .motor import REGLAS
 from .motor import mic_core as m
 from .rutas import documentos, entregables, ficha, hoja, lectura, mediciones, normativa, proyectos, visita
 from .rutas.comun import BD
+from .seguridad import SoloDesdeLaPlataforma
 from .servicios import archivos, plano, red
 from .servicios import ia
 from .servicios import mediciones as serv_mediciones
@@ -31,8 +32,9 @@ async def ciclo(_: FastAPI):
         tarea.cancel()
 
 
-app = FastAPI(title="Plataforma MIC", version="0.6.0", lifespan=ciclo, docs_url="/docs", redoc_url=None)
+app = FastAPI(title="Plataforma MIC", version="0.6.1", lifespan=ciclo, docs_url="/docs", redoc_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=2000)
+app.add_middleware(SoloDesdeLaPlataforma)
 
 
 @app.exception_handler(m.ErrorMIC)

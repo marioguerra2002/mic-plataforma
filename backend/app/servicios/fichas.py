@@ -121,12 +121,34 @@ def importar_excel(s: Session, excel: Path, nombre: str | None) -> Proyecto:
     return p
 
 
+def _evidencia(d: dict) -> str:
+    partes = [d.get("fuente"), d.get("origen"), m.fecha_es(d["fecha"]) if d.get("fecha") else None]
+    return ", ".join(str(x) for x in partes if x) or "sin evidencia"
+
+
+def _anotar_evidencia(f: dict, antes: dict, nuevos: list[dict], revision: str, motivo: str | None) -> None:
+    """El motor anota el valor y el estado. Aquí se añade de dónde salía el dato, para que cambiar la fuente o la fecha también deje rastro."""
+    for i, a in antes.items():
+        b = f["datos"][i]
+        if m.vacio(a["valor"]) or _evidencia(a) == _evidencia(b):
+            continue
+        c = next((c for c in nuevos if c["Dato"] == i), None)
+        if c is None:
+            valor = motor.texto_cambio(a)
+            c = {"Revisión": revision, "Fecha": dt.date.today().isoformat(), "Dato": i, "Antes": valor, "Después": valor,
+                 "Motivo": motivo or "Cambio de evidencia", "Decidido por": None}
+            f["cambios"].append(c)
+        c["Antes"], c["Después"] = f"{c['Antes']} ({_evidencia(a)})", f"{c['Después']} ({_evidencia(b)})"
+
+
 def aplicar_cambios(p: Proyecto, entrada: dict) -> None:
     """Aplica datos, fuentes o normativa con las reglas del motor. Un cambio posterior a una revisión cerrada abre la siguiente."""
     f = leer(p)
     abrir = p.ficha_cerrada
     n = p.ficha_revision + abrir
+    antes, previos = {i: dict(d) for i, d in f["datos"].items()}, len(f["cambios"])
     motor.aplicar(f, entrada, REGLAS, rev(n), dt.date.today().isoformat(), creacion=False)
+    _anotar_evidencia(f, antes, f["cambios"][previos:], rev(n), entrada.get("motivo"))
     escribir(p, f)
     p.ficha_revision, p.ficha_cerrada, p.ficha_estado = n, False, "EN ELABORACIÓN"
     p.aprobado_por = p.fecha_aprobacion = None

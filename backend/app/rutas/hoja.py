@@ -41,6 +41,7 @@ def importar(archivo: UploadFile, p: Escritura, s: BD, huella: str | None = Form
     tmp = archivos.carpeta_temporal(p)
     try:
         excel = recibir(archivo, tmp)
+        archivos.comprobar_tamano_real(excel, 10)
         if excel.suffix.lower() != ".xlsx" or not hoja.es_hoja(excel):
             raise m.ErrorMIC("El archivo no es la hoja de datos. Descarga la plantilla, rellénala y súbela.")
         return hoja.importar(s, p, excel, huella)

@@ -35,7 +35,7 @@ Todavía no hay usuarios ni contraseña de acceso. Por eso la web solo se abre d
 3. Busca la dirección del Mac en Ajustes del Sistema > Wi-Fi > Detalles. Será parecida a `192.168.1.40`.
 4. Con el móvil en la misma wifi, abre `http://192.168.1.40:8080` con esa dirección.
 
-Si no carga, comprueba que el cortafuegos del Mac permite conexiones a Docker y que no es una wifi de invitados. Para volver a cerrarla, pon otra vez la almohadilla y repite el paso 2.
+Si no carga, comprueba que el cortafuegos del Mac permite conexiones a Docker y que no es una wifi de invitados. Si la abres con un nombre propio en lugar de la dirección, ponlo en `MIC_HOSTS`. Para volver a cerrarla, pon otra vez la almohadilla y repite el paso 2.
 
 ### En una visita
 
@@ -48,18 +48,24 @@ Si la conexión se corta con la página ya abierta, puedes seguir apuntando: que
 Los datos están en dos sitios: la base de datos y la carpeta de archivos. Hay que copiar los dos a la vez.
 
 ```bash
-mkdir copia
-docker compose exec -T bd pg_dump --clean --if-exists -U mic mic > copia/base-de-datos.sql
-docker compose cp api:/datos/archivos copia/archivos
+COPIA=copia-$(date +%Y-%m-%d-%H%M)
+mkdir "$COPIA"
+docker compose exec -T bd pg_dump --clean --if-exists -U mic mic > "$COPIA/base-de-datos.sql"
+docker compose cp api:/datos/archivos "$COPIA/archivos"
 ```
+
+Cada copia va en una carpeta nueva, con su fecha. No reutilices una anterior: se mezclarían los archivos.
 
 Para restaurar, con la plataforma arrancada (**sustituye lo que haya**):
 
 ```bash
-docker compose exec -T bd psql -U mic mic < copia/base-de-datos.sql
-docker compose cp copia/archivos/. api:/datos/archivos
+COPIA=copia-2026-12-24-1030     # la carpeta que quieras recuperar
+docker compose exec -T bd psql -U mic mic < "$COPIA/base-de-datos.sql"
+docker compose cp "$COPIA/archivos/." api:/datos/archivos
 docker compose exec -u root api chown -R mic /datos/archivos
 ```
+
+Los archivos que se subieran después de la copia siguen en el disco, pero la web ya no los muestra.
 
 ## Qué hace y qué no
 
@@ -70,7 +76,7 @@ docker compose exec -u root api chown -R mic /datos/archivos
 - **Modelo 3D:** se genera con los mismos datos. Se puede girar, medir y seleccionar elementos para cambiarlos. Se descarga en STEP y otros formatos.
 - **Mediciones:** las cantidades de tubería, accesorios, boquillas y equipos salen del plano. Los precios los pone el técnico, con su origen. Se descargan en Excel.
 - **Normativa vigilada:** consulta en el BOE las normas de la lista y avisa en los proyectos que las usan cuando cambian o dejan de estar vigentes. No modifica la matriz normativa.
-- **Memoria y auditoría:** el Word sale de la plantilla y los datos; la auditoría compara los documentos con la ficha.
+- **Memoria y auditoría:** el Word sale de la plantilla y los datos; la auditoría compara con la ficha los documentos y el número de boquillas y transformadores del plano.
 - **Revisión de la memoria con IA (desactivada):** señala contradicciones, explicaciones incompletas, frases confusas y texto que no encaja, para aceptar o descartar cada propuesta.
 
 Límites actuales:

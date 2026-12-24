@@ -28,6 +28,19 @@ def medidas_transformador(f, referencia):
     return {k: _numero(f, f"{i}{sufijo}") for k, i in (("largo", "PCI-008"), ("ancho", "PCI-009"), ("alto", "PCI-010"))}
 
 
+def contraste(p: Proyecto, f: dict) -> list[dict]:
+    """Lo que el plano y la ficha cuentan distinto. Con el plano vacío no hay nada que comparar."""
+    if not (p.nodos or p.equipos):
+        return []
+    out = []
+    for i, n, que in (("DIS-006", sum(x.tipo == "boquilla" for x in p.nodos), "boquillas"),
+                      ("PCI-013", sum(x.tipo == "transformador" for x in p.equipos), "transformadores")):
+        v = _numero(f, i)
+        if v is not None and v != n:
+            out.append({"dato": i, "plano": n, "ficha": m.formatear(f["datos"][i]["valor"]), "texto": f"El plano tiene {n} {que} y la ficha dice {m.formatear(f['datos'][i]['valor'])} ({i})."})
+    return out
+
+
 def escena(p: Proyecto, f: dict) -> dict:
     """Todo lo necesario para dibujar. `faltan` lista lo que no se puede dibujar y por qué: no se inventan medidas."""
     faltan = []
@@ -55,7 +68,7 @@ def escena(p: Proyecto, f: dict) -> dict:
                        "exterior": DIAMETROS[t.dn], "longitud": round(math.dist([a[k] for k in "xyz"], [b[k] for k in "xyz"]), 3)})
     medidas = [d for d in f["datos"].values() if d["unidad"] == "m" and m.hay_valor(d) and m.es_numero(d["valor"])]
     return {"version": p.red_version, "recinto": rec, "transformadores": {t: medidas_transformador(f, t) for t in transformadores},
-            "nodos": nodos, "tramos": tramos, "equipos": equipos, "faltan": faltan,
+            "nodos": nodos, "tramos": tramos, "equipos": equipos, "faltan": faltan, "contraste": contraste(p, f),
             "accesorios": geometria.accesorios(nodos, tramos), "extremos_libres": geometria.extremos_libres(nodos, tramos),
             "separaciones": geometria.separaciones(equipos, rec, medidas)}
 

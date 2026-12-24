@@ -4,6 +4,7 @@ import zipfile
 import ezdxf
 import openpyxl
 import pytest
+from conftest import poner_textos
 from pypdf import PdfReader
 
 
@@ -106,11 +107,12 @@ def test_memoria_y_auditoria(cliente, ejemplo, cambios):
 
 
 def test_textos_con_cifras_a_mano(cliente, ejemplo):
-    u = f"/proyectos/{ejemplo['id']}/memoria"
-    r = cliente.put(u, json={"textos": {"objeto": "Hay 1850 litros. Cumple la normativa."}}).json()
+    p = f"/proyectos/{ejemplo['id']}"
+    u = f"{p}/memoria"
+    r = poner_textos(cliente, p, {"objeto": "Hay 1850 litros. Cumple la normativa."}).json()
     assert len(r["avisos"]) == 2
     assert cliente.post(f"{u}/generar").status_code == 422
-    assert cliente.put(u, json={"textos": {"inventado": "x"}}).status_code == 422
+    assert poner_textos(cliente, p, {"inventado": "x"}).status_code == 422
 
 
 # ---------- documentos ----------

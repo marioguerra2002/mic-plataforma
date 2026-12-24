@@ -165,7 +165,7 @@ export interface Hallazgo {
   estado: 'pendiente' | 'aceptado' | 'descartado' | 'cambiado'
 }
 export interface RevisionMemoria { creada: string; al_dia: boolean; confianza: number | null; poco_segura: boolean; modelo: string | null; hallazgos: Hallazgo[] }
-export interface TextosMemoria { textos: Record<string, string>; avisos: string[]; revision: RevisionMemoria | null }
+export interface TextosMemoria { textos: Record<string, string>; version: string; avisos: string[]; revision: RevisionMemoria | null }
 
 export interface Auditoria {
   id: string
@@ -193,6 +193,8 @@ export interface Escena extends Red {
   recinto: Medidas
   transformadores: Record<string, Medidas>
   faltan: { dato: string; texto: string }[]
+  /** Lo que el plano y la ficha cuentan distinto. */
+  contraste: { dato: string; plano: number; ficha: string; texto: string }[]
   accesorios: Record<string, string[]>
   extremos_libres: string[]
   separaciones: { a: string; b: string; plano: number | null; medida: number | null; dato: string | null; difiere: boolean }[]

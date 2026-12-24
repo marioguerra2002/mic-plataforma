@@ -3,6 +3,7 @@ import json
 
 import httpx
 import pytest
+from conftest import poner_textos
 
 TEXTOS = {"objeto": "Se protejen los transformadores de {{IDE-002}}.\nSon dos equipos.",
           "solucion_adoptada": "Se elige agua pulverizada.\nLa red es de acero.\nLa red es de acero."}
@@ -15,7 +16,7 @@ def h(apartado, tipo, frase, propuesta, problema="Problema ficticio.", confianza
 @pytest.fixture
 def u(cliente, ejemplo):
     u = f"/proyectos/{ejemplo['id']}"
-    assert cliente.put(f"{u}/memoria", json={"textos": TEXTOS}).status_code == 200
+    assert poner_textos(cliente, u, TEXTOS).status_code == 200
     return u
 
 
@@ -69,7 +70,7 @@ def test_aceptar_descartar_y_auditoria(cliente, u, ia):
     # Lo descartado no vuelve a salir; lo que se corrige a mano deja de estar pendiente.
     r = revisar(cliente, u, ia, h("solucion_adoptada", "incompleto", "Se elige agua pulverizada.", None), h("objeto", "contradiccion", "Son dos equipos.", None))
     assert [x["estado"] for x in r["revision"]["hallazgos"]] == ["pendiente", "descartado"]
-    r = cliente.put(f"{u}/memoria", json={"textos": {**r["textos"], "objeto": "Un equipo."}}).json()
+    r = poner_textos(cliente, u, {**r["textos"], "objeto": "Un equipo."}).json()
     assert r["revision"]["hallazgos"][0]["estado"] == "cambiado" and r["revision"]["al_dia"] is False
 
 
@@ -80,7 +81,7 @@ def test_auditoria_sin_revision_lo_dice(cliente, u):
 
 
 def test_memoria_vacia_no_se_envia(cliente, u, ia):
-    cliente.put(f"{u}/memoria", json={"textos": {}})
+    poner_textos(cliente, u, {})
     assert cliente.post(f"{u}/memoria/revision").status_code == 422 and not ia["peticiones"]
 
 
@@ -132,6 +133,6 @@ def test_modelo_local_que_falla_se_explica(cliente, u, local, cambio, texto):
 
 def test_memoria_que_no_cabe_no_se_recorta(cliente, u, local):
     largo = "Texto largo. " * 1400
-    assert cliente.put(f"{u}/memoria", json={"textos": dict.fromkeys(("objeto", "antecedentes", "bases_diseno", "solucion_adoptada", "resultados_calculo"), largo)}).status_code == 200
+    assert poner_textos(cliente, u, dict.fromkeys(("objeto", "antecedentes", "bases_diseno", "solucion_adoptada", "resultados_calculo"), largo)).status_code == 200
     r = cliente.post(f"{u}/memoria/revision")
     assert r.status_code == 422 and "demasiado largo" in r.json()["detail"] and not local["peticiones"]

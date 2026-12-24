@@ -15,7 +15,7 @@ r = APIRouter(prefix="/proyectos/{proyecto_id}")
 # ---------- memoria ----------
 
 def _memoria(p):
-    return {"textos": p.textos, "avisos": entregables.avisos_textos(p, p.textos), "revision": revision.ver(p)}
+    return {"textos": p.textos, "version": entregables.huella_textos(p.textos), "avisos": entregables.avisos_textos(p, p.textos), "revision": revision.ver(p)}
 
 
 @r.get("/memoria", tags=["Memoria"])
@@ -27,6 +27,8 @@ def ver_textos(p: Lectura):
 def guardar_textos(e: Textos, p: Escritura):
     if set(e.textos) - set(entregables.SECCIONES):
         raise m.ErrorMIC("Hay apartados que no existen en la plantilla.")
+    if e.version != entregables.huella_textos(p.textos):
+        raise HTTPException(409, "La memoria ha cambiado en otra ventana y no se ha guardado. Copia lo que hayas escrito, recarga la página y vuelve a ponerlo.")
     p.textos = e.textos
     return _memoria(p)
 

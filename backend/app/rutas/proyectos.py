@@ -9,7 +9,7 @@ from ..config import ajustes
 from ..esquemas import ProyectoEditado, ProyectoNuevo
 from ..modelos import Proyecto
 from ..motor import mic_core as m
-from ..servicios import ejemplo, fichas, hoja
+from ..servicios import archivos, ejemplo, fichas, hoja
 from .comun import BD, Escritura, Lectura
 from .documentos import recibir
 
@@ -53,6 +53,7 @@ def importar(archivo: UploadFile, s: BD, nombre: str | None = Form(None)):
         excel = recibir(archivo, tmp)
         if excel.suffix.lower() != ".xlsx":
             raise m.ErrorMIC("Debe ser un archivo .xlsx.")
+        archivos.comprobar_tamano_real(excel, 10)
         nombre = (nombre or "").strip() or None
         if hoja.es_hoja(excel):
             _libre(s, (hoja.leer_inicio(excel)["codigo"] or "").upper())

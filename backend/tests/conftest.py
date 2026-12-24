@@ -14,6 +14,7 @@ sys.path.insert(0, str(RAIZ))
 principal = make_url(os.environ.get("MIC_BASE_DATOS", "postgresql+psycopg://mic:mic@localhost:5432/mic"))
 pruebas = principal.set(database=f"{principal.database}_pruebas")
 os.environ["MIC_BASE_DATOS"] = pruebas.render_as_string(hide_password=False)
+os.environ["MIC_HOSTS"] = "testserver"
 os.environ["MIC_NORMATIVA_DIAS"] = "0"  # las pruebas no salen a internet
 os.environ["MIC_CARPETA_ARCHIVOS"] = tempfile.mkdtemp(prefix="mic-pruebas-")
 
@@ -55,6 +56,11 @@ def ejemplo(cliente):
 @pytest.fixture
 def cambios():
     return json.loads((RAIZ / "ejemplo" / "02_cambios.json").read_text(encoding="utf-8"))
+
+
+def poner_textos(cliente, u, textos):
+    """Guarda la memoria como lo hace la web: con la versión que acaba de leer."""
+    return cliente.put(f"{u}/memoria", json={"textos": textos, "version": cliente.get(f"{u}/memoria").json()["version"]})
 
 
 def respuesta_sse(texto, stop):

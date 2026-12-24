@@ -8,11 +8,11 @@ import { fechaHora } from '../../componentes/formato'
 import { Boton, Modal } from '../../componentes/ui'
 
 /** Pide la revisión. Sin clave explica qué falta, para que el botón no parezca averiado. */
-export function ModalRevisar({ id, textos, alCerrar }: { id: string; textos: Record<string, string>; alCerrar: () => void }) {
+export function ModalRevisar({ id, guardar, alCerrar }: { id: string; guardar: () => Promise<void>; alCerrar: () => void }) {
   const ia = useCatalogo().data!.ia
   const [permiso, setPermiso] = useState(false)
   const revisar = useAccion(async () => {
-    await pedir(`/proyectos/${id}/memoria`, { metodo: 'PUT', cuerpo: { textos } })
+    await guardar()
     return pedir<TextosMemoria>(`/proyectos/${id}/memoria/revision`, { metodo: 'POST' })
   }, { proyecto: id })
   const descripcion = 'Busca contradicciones, explicaciones incompletas, frases confusas, faltas de ortografía y texto que no encaja con el proyecto.'

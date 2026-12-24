@@ -77,6 +77,7 @@ function General({ red, escena, proyecto }: { red: Red; escena: Escena; proyecto
   return (
     <>
       <Cabecera titulo="Instalación" sub={r.largo && r.ancho ? `Recinto de ${valor(r.largo)} × ${valor(r.ancho)} m` : 'Recinto sin medidas'} />
+      {escena.contraste.length > 0 && <div className="mensaje mensaje-aviso"><div>{escena.contraste.map((c) => <div key={c.dato}>{c.texto}</div>)}<small>Se actualiza al guardar el plano.</small></div></div>}
       {escena.faltan.filter((f) => !f.dato.startsWith('GEO') ? red.equipos.some((e) => e.etiqueta === f.dato) : true).length > 0 && (
         <div className="mensaje mensaje-aviso"><div>{escena.faltan.map((f) => <div key={f.dato}>{f.texto}</div>)}<Link to={`/proyectos/${proyecto}/ficha`}>Completar la ficha</Link></div></div>
       )}

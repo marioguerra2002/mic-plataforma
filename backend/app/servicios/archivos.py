@@ -3,6 +3,7 @@ import hashlib
 import re
 import shutil
 import uuid
+import zipfile
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -34,6 +35,19 @@ def ruta(d: Documento) -> Path:
     return ajustes.carpeta_archivos / str(d.proyecto_id) / str(d.id) / d.nombre
 
 
+def comprobar_tamano_real(archivo: Path, tope_mb: int) -> None:
+    """Un Excel o un Word van comprimidos: unos pocos KB pueden ocupar gigas al abrirlos."""
+    if archivo.suffix.lower() not in {".xlsx", ".xlsm", ".docx"}:
+        return
+    try:
+        with zipfile.ZipFile(archivo) as z:
+            total = sum(x.file_size for x in z.infolist() if x.filename.lower().endswith((".xml", ".rels")))
+    except zipfile.BadZipFile as e:
+        raise m.ErrorMIC(f"{archivo.name} está dañado y no se puede abrir.") from e
+    if total > tope_mb * 1024 * 1024:
+        raise m.ErrorMIC(f"{archivo.name} tiene demasiado contenido para leerlo aquí. Quita las hojas y filas que sobren.")
+
+
 def carpeta_temporal(p: Proyecto) -> Path:
     c = ajustes.carpeta_archivos / str(p.id) / f"tmp-{uuid.uuid4().hex}"
     c.mkdir(parents=True)
@@ -46,7 +60,7 @@ def siguiente_revision(s: Session, p: Proyecto, tipo: str) -> int:
 
 
 def guardar(s: Session, p: Proyecto, origen: Path, tipo: str, *, nombre: str | None = None, generado=False, revision=None,
-            huella=None, red_version=None, situacion=None, dato=None, id_=None) -> Documento:
+            huella=None, huella_textos=None, red_version=None, situacion=None, dato=None, id_=None) -> Documento:
     """Mueve el archivo a su sitio definitivo y lo registra. Un archivo guardado no se sobrescribe nunca."""
     nombre = nombre or origen.name
     existentes = set(s.scalars(select(Documento.nombre).where(Documento.proyecto_id == p.id, Documento.tipo == tipo)))
@@ -59,7 +73,7 @@ def guardar(s: Session, p: Proyecto, origen: Path, tipo: str, *, nombre: str | N
         sha = hashlib.file_digest(f, "sha256").hexdigest()
     d = Documento(id=id_ or uuid.uuid4(), dato=dato, proyecto_id=p.id, tipo=tipo, nombre=nombre, revision=revision, generado=generado,
                   carpeta=(GENERADOS if generado else SUBIDOS)[tipo], tamano=origen.stat().st_size, sha256=sha,
-                  huella_ficha=huella, red_version=red_version, situacion=situacion)
+                  huella_ficha=huella, huella_textos=huella_textos, red_version=red_version, situacion=situacion)
     destino = ruta(d)
     destino.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(origen, destino)

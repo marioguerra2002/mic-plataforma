@@ -253,7 +253,7 @@ def leyenda(z, esc):
     z.texto(x, y, "Notas", 3, negrita=True)
     y -= 6
     notas = ["Cotas en metros. Alturas en la tabla de nodos.", "El trazado recoge los datos introducidos. No incluye comprobación hidráulica."]
-    notas += [f["texto"] for f in esc["faltan"]]
+    notas += [f["texto"] for f in [*esc["faltan"], *esc["contraste"]]]
     for nota in notas[:14]:
         for linea in partir(nota, 58):
             z.texto(x, y, linea, 2.1)

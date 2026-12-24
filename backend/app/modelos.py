@@ -198,6 +198,7 @@ class Documento(DeProyecto, Base):
     sha256: Mapped[str]
     huella_ficha: Mapped[str | None]
     red_version: Mapped[int | None]
+    huella_textos: Mapped[str | None]  # solo en las memorias generadas
     situacion: Mapped[str | None]
     dato: Mapped[str | None]  # dato o equipo del que esta foto es la prueba
     creado: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
